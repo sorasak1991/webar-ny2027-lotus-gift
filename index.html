@@ -85,12 +85,12 @@
     <!-- Camera -->
     <a-camera id="ar-camera" position="0 0 0" fov="60" look-controls="enabled: false"></a-camera>
 
-    <!-- Premium Studio & Gold Rim Lighting -->
-    <a-light type="ambient" color="#e8fffb" intensity="0.9"></a-light>
-    <a-light type="hemisphere" color="#fff9e2" ground-color="#044740" intensity="0.85"></a-light>
-    <a-light id="key-light" type="directional" color="#fffaf0" intensity="1.25" position="1.4 2.4 2.8"></a-light>
-    <a-light id="rim-light" type="point" color="#ffe07a" intensity="1.6" distance="8" position="-1.5 1.8 1.6"></a-light>
-    <a-light id="mint-fill" type="point" color="#00e0c0" intensity="0.9" distance="7" position="1.6 -0.4 1.8"></a-light>
+    <!-- Balanced Studio Lighting (rich skin tones + crisp metallic gold rim, zero overexposure) -->
+    <a-light type="ambient" color="#e8fffb" intensity="0.72"></a-light>
+    <a-light type="hemisphere" color="#fff9e2" ground-color="#044740" intensity="0.55"></a-light>
+    <a-light id="key-light" type="directional" color="#fffaf0" intensity="0.72" position="1.4 2.4 2.8"></a-light>
+    <a-light id="rim-light" type="point" color="#ffe07a" intensity="1.25" distance="8" position="-1.5 1.8 1.6"></a-light>
+    <a-light id="mint-fill" type="point" color="#00e0c0" intensity="0.65" distance="7" position="1.6 -0.4 1.8"></a-light>
 
     <!-- MindAR Image Target Anchor (Transform source only — supports Hybrid Smart Lock-On) -->
     <a-entity id="ar-target" mindar-image-target="targetIndex: 0"></a-entity>
@@ -258,36 +258,36 @@
       <a-entity id="gift-card-rig" position="0 0.35 0" scale="0.001 0.001 0.001" visible="false">
         <!-- Luxury Metallic Gold 3D Core (solid edge thickness when spinning 360°) -->
         <a-box
-          width="0.935"
-          height="1.215"
-          depth="0.032"
+          width="1.04"
+          height="1.35"
+          depth="0.036"
           material="color: #f5c542; metalness: 0.88; roughness: 0.18;"
         ></a-box>
-        <!-- Front Face: High-DPI Half-Body Portrait holding Lotus's 500.- Card -->
+        <!-- Front Face: High-DPI Half-Body Portrait holding Lotus's 500.- Card (true-to-photo natural tones) -->
         <a-plane
           id="card-front"
-          width="0.98"
-          height="1.265"
-          position="0 0 0.019"
-          material="color: #ffffff; metalness: 0.12; roughness: 0.34; emissive: #102420; emissiveIntensity: 0.16; transparent: true; alphaTest: 0.05;"
+          width="1.09"
+          height="1.41"
+          position="0 0 0.021"
+          material="color: #ffffff; shader: flat; transparent: true; alphaTest: 0.05;"
         ></a-plane>
         <!-- Back Face: Luxury Gold-Emerald New Year 2027 Reverse with Cameo -->
         <a-plane
           id="card-back"
-          width="0.98"
-          height="1.265"
-          position="0 0 -0.019"
+          width="1.09"
+          height="1.41"
+          position="0 0 -0.021"
           rotation="0 180 0"
-          material="color: #ffffff; metalness: 0.18; roughness: 0.28; emissive: #092c27; emissiveIntensity: 0.2; transparent: true; alphaTest: 0.05;"
+          material="color: #ffffff; shader: flat; transparent: true; alphaTest: 0.05;"
         ></a-plane>
       </a-entity>
 
-      <!-- Floating 3D Thai Canvas Plaque (Zero <a-text>, 100% crisp Thai Canvas Texture) -->
+      <!-- Floating 3D Thai Canvas Plaque (Shown only when anchored in physical AR mode, hidden in float/studio to avoid overlap) -->
       <a-plane
         id="thai-plaque"
-        position="0 1.62 0"
-        width="0.98"
-        height="0.24"
+        position="0 1.88 0"
+        width="1.04"
+        height="0.255"
         scale="0.001 0.001 0.001"
         visible="false"
         material="color: #ffffff; transparent: true; alphaTest: 0.02; side: double; shader: flat;"

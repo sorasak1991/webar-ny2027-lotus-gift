@@ -346,15 +346,15 @@
     // Shift down slightly in Phase 3+ so the BIG vertical half-body portrait fills the center majestically!
     if (aspect < 0.72) {
       return {
-        posY: isReveal ? -0.78 : -0.44,
+        posY: isReveal ? -0.84 : -0.44,
         posZ: isReveal ? -2.62 : -2.55,
-        scale: aspect < 0.5 ? (isReveal ? 0.94 : 0.88) : (isReveal ? 0.98 : 0.92)
+        scale: aspect < 0.5 ? (isReveal ? 0.96 : 0.88) : (isReveal ? 1.0 : 0.92)
       };
     }
     return {
-      posY: isReveal ? -0.76 : -0.48,
-      posZ: isReveal ? -2.55 : -2.42,
-      scale: isReveal ? 1.0 : 0.98
+      posY: isReveal ? -0.86 : -0.48,
+      posZ: isReveal ? -2.65 : -2.42,
+      scale: isReveal ? 1.02 : 0.98
     };
   }
 
@@ -543,10 +543,10 @@
           const riseT = Math.min(1, state.cardElapsed / 0.85);
           const riseEase = easeOutBack(riseT);
 
-          // Portrait rises from box interior (y=0.32) up to prominent hero height (y=0.92) + gentle bob
+          // Portrait rises from box interior (y=0.34) up to BIG prominent hero height (y=1.02) + gentle bob
           const bob = Math.sin(state.cardElapsed * 2.0) * 0.028;
-          const cardY = 0.32 + (0.92 - 0.32) * Math.min(1.06, riseEase) + (riseT >= 1 ? bob : 0);
-          const cardS = Math.max(0.001, Math.min(1.04, riseEase));
+          const cardY = 0.34 + (1.02 - 0.34) * Math.min(1.06, riseEase) + (riseT >= 1 ? bob : 0);
+          const cardS = Math.max(0.001, Math.min(1.05, riseEase));
 
           dom.giftCardRig.object3D.position.set(0, cardY, 0.06);
           dom.giftCardRig.object3D.scale.set(cardS, cardS, cardS);
@@ -564,11 +564,15 @@
 
           dom.giftCardRig.object3D.rotation.set(state.cardRotX, state.cardRotY, 0);
 
-          // 3D Thai Canvas Plaque pops cleanly above the big portrait
-          const plaqueT = Math.min(1, Math.max(0, (state.cardElapsed - 0.22) / 0.65));
-          const plaqueScale = Math.max(0.001, easeOutBack(plaqueT));
-          dom.thaiPlaque.object3D.scale.set(plaqueScale, plaqueScale, plaqueScale);
-          dom.thaiPlaque.object3D.position.set(0, 1.72 + Math.sin(state.cardElapsed * 2.0 + 0.8) * 0.018, 0.03);
+          // Show floating 3D Thai Canvas Plaque only when anchored in physical AR mode so it never overlaps the HTML top banner
+          const showPlaque = state.stageAttach === 'ar';
+          dom.thaiPlaque.setAttribute('visible', showPlaque ? 'true' : 'false');
+          if (showPlaque) {
+            const plaqueT = Math.min(1, Math.max(0, (state.cardElapsed - 0.22) / 0.65));
+            const plaqueScale = Math.max(0.001, easeOutBack(plaqueT));
+            dom.thaiPlaque.object3D.scale.set(plaqueScale, plaqueScale, plaqueScale);
+            dom.thaiPlaque.object3D.position.set(0, 1.92 + Math.sin(state.cardElapsed * 2.0 + 0.8) * 0.018, 0.03);
+          }
         }
       }
     });
