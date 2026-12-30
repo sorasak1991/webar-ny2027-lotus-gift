@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Card Studio — สร้างการ์ด A6 & ภาพ AR Target ปีใหม่ 2027</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- QRCode.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+
+  <style>
+    :root {
+      --lotus-mint: #00d2b4;
+      --lotus-teal: #00a896;
+      --lotus-emerald: #006b5e;
+      --lotus-deep: #032b27;
+      --gold-bright: #ffe694;
+      --gold-main: #f5c542;
+      --cream: #fffdf7;
+      --font: 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font);
+      color: var(--cream);
+      background:
+        radial-gradient(circle at 18% 12%, rgba(0, 210, 180, 0.2) 0%, transparent 45%),
+        radial-gradient(circle at 86% 84%, rgba(245, 197, 66, 0.14) 0%, transparent 45%),
+        linear-gradient(160deg, #043631 0%, #021f1c 58%, #011311 100%);
+      padding: 28px 18px 48px;
+    }
+
+    .studio-shell {
+      max-width: 1040px;
+      margin: 0 auto;
+    }
+
+    .studio-header {
+      text-align: center;
+      margin-bottom: 26px;
+    }
+
+    .studio-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(245, 197, 66, 0.14);
+      border: 1px solid rgba(245, 197, 66, 0.45);
+      color: var(--gold-bright);
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .studio-header h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.45rem, 3vw, 2rem);
+      font-weight: 800;
+      background: linear-gradient(135deg, #ffffff 0%, var(--gold-bright) 60%, var(--gold-main) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .studio-header p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: rgba(226, 250, 246, 0.84);
+    }
+
+    .studio-grid {
+      display: grid;
+      grid-template-columns: minmax(300px, 400px) 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 840px) {
+      .studio-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Controls Panel */
+    .panel {
+      background: rgba(3, 39, 35, 0.86);
+      border: 1px solid rgba(245, 197, 66, 0.34);
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(14px);
+    }
+
+    .panel h2 {
+      margin: 0 0 14px;
+      font-size: 1.06rem;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--cream);
+      margin-bottom: 6px;
+    }
+
+    .url-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(0, 210, 180, 0.4);
+      background: rgba(1, 20, 18, 0.78);
+      color: #ffffff;
+      font-family: var(--font);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .url-input:focus {
+      border-color: var(--gold-main);
+      box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.2);
+    }
+
+    .url-hint {
+      margin: 7px 0 14px;
+      font-size: 0.76rem;
+      line-height: 1.5;
+      color: rgba(192, 240, 232, 0.82);
+    }
+
+    .url-hint.warn {
+      color: #ffd37a;
+    }
+
+    .option-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0 0 18px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.24);
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .option-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--lotus-mint);
+    }
+
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .studio-btn {
+      width: 100%;
+      border: none;
+      border-radius: 15px;
+      padding: 14px 16px;
+      font-family: var(--font);
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.14s ease, filter 0.2s ease;
+    }
+
+    .studio-btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold-main));
+      color: #1c1303;
+      box-shadow: 0 10px 24px rgba(245, 197, 66, 0.3);
+    }
+
+    .btn-mint {
+      background: linear-gradient(135deg, var(--lotus-mint), var(--lotus-teal));
+      color: #022421;
+      box-shadow: 0 10px 24px rgba(0, 210, 180, 0.26);
+    }
+
+    .workflow-box {
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(0, 210, 180, 0.22);
+    }
+
+    .workflow-box h3 {
+      margin: 0 0 10px;
+      font-size: 0.85rem;
+      color: #8bf7e6;
+    }
+
+    .workflow-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.78rem;
+      line-height: 1.65;
+      color: rgba(240, 255, 252, 0.88);
+    }
+
+    .workflow-list a {
+      color: var(--gold-bright);
+    }
+
+    .workflow-note {
+      margin: 10px 0 0;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(0, 210, 180, 0.12);
+      font-size: 0.74rem;
+      line-height: 1.5;
+      color: #a6fff1;
+    }
+
+    /* Preview Stage */
+    .preview-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .preview-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: rgba(226, 250, 246, 0.85);
+    }
+
+    .meta-tag {
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(3, 39, 35, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .meta-tag strong {
+      color: var(--gold-bright);
+    }
+
+    /* ======================================================================
+       A6 Printable Postcard Layout (Exact 105mm x 148mm Aspect Ratio)
+       Top 70% = High-Contrast AR Target Artwork (105mm x 103.6mm)
+       Bottom 30% = QR Code + Recipient Instructions (105mm x 44.4mm)
+       ====================================================================== */
+    .print-sheet {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 18px;
+    }
+
+    .card-cut-wrapper {
+      position: relative;
+      padding: 8px;
+      border: 1.5px dashed rgba(255, 230, 148, 0.55);
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .a6-card {
+      width: 396px;  /* Screen preview scaled 105mm x 148mm (ratio 1:1.4095) */
+      height: 558px;
+      background: #fffdf7;
+      border-radius: 4px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
+      position: relative;
+    }
+
+    @media (max-width: 440px) {
+      .a6-card {
+        width: 320px;
+        height: 451px;
+      }
+    }
+
+    /* Top 70% AR Target Zone */
+    .card-target-zone {
+      width: 100%;
+      height: 70%;
+      position: relative;
+      overflow: hidden;
+      background: #032925;
+    }
+
+    .card-target-zone canvas,
+    .card-target-zone img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .target-zone-badge {
+      position: absolute;
+      top: 5px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(2, 24, 22, 0.85);
+      border: 1px solid rgba(0, 210, 180, 0.7);
+      color: #88ffec;
+      font-size: 0.62rem;
+      font-weight: 600;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* Bottom 30% QR Code Footer */
+    .card-qr-zone {
+      width: 100%;
+      height: 30%;
+      background: linear-gradient(180deg, #fffdf7 0%, #f1fbf9 100%);
+      border-top: 3px solid #f5c542;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      color: #03302b;
+    }
+
+    .qr-box {
+      flex: 0 0 auto;
+      width: 124px;
+      height: 124px;
+      padding: 6px;
+      background: #ffffff;
+      border: 2px solid #007c6e;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-box img,
+    .qr-box canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+    }
+
+    @media (max-width: 440px) {
+      .card-qr-zone {
+        padding: 9px 10px;
+        gap: 9px;
+      }
+      .qr-box {
+        width: 96px;
+        height: 96px;
+        padding: 4px;
+      }
+    }
+
+    .qr-instructions {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .qr-title {
+      margin: 0;
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: #006b5e;
+      line-height: 1.25;
+    }
+
+    .qr-steps {
+      margin: 2px 0 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 0.68rem;
+      line-height: 1.38;
+      color: #173a36;
+      font-weight: 500;
+    }
+
+    .qr-steps strong {
+      color: #006b5e;
+    }
+
+    .qr-tag {
+      margin-top: 4px;
+      display: inline-block;
+      align-self: flex-start;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #033530;
+      color: #ffe590;
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .second-card-slot {
+      display: none;
+    }
+
+    .second-card-slot.enabled {
+      display: block;
+    }
+
+    /* ======================================================================
+       Exact A6 Print Layout (@media print) with Dashed Cut Lines & Crop Marks
+       ====================================================================== */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+
+      html,
+      body {
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        min-height: auto !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .no-print,
+      .target-zone-badge {
+        display: none !important;
+      }
+
+      .studio-shell,
+      .studio-grid,
+      .preview-panel {
+        display: block !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      .print-sheet {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 10mm !important;
+      }
+
+      .card-cut-wrapper {
+        padding: 0 !important;
+        border: 0.45mm dashed #666666 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        page-break-inside: avoid;
+      }
+
+      /* Exact A6 Physical Size: 105mm x 148mm */
+      .a6-card {
+        width: 105mm !important;
+        height: 148mm !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+      }
+
+      .card-target-zone {
+        height: 103.6mm !important;
+      }
+
+      .card-qr-zone {
+        height: 44.4mm !important;
+        padding: 3.5mm 4mm !important;
+        gap: 3.8mm !important;
+      }
+
+      .qr-box {
+        width: 33mm !important;
+        height: 33mm !important;
+        padding: 1.8mm !important;
+        border-width: 0.5mm !important;
+      }
+
+      .qr-title {
+        font-size: 9.5pt !important;
+      }
+
+      .qr-steps {
+        font-size: 7.4pt !important;
+        line-height: 1.38 !important;
+      }
+
+      .qr-tag {
+        font-size: 6.5pt !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-shell">
+    <header class="studio-header no-print">
+      <div class="studio-badge">🎨 CARD STUDIO • A6 POSTCARD & AR TARGET</div>
+      <h1>เครื่องมือสร้างการ์ดของขวัญปีใหม่ 2027</h1>
+      <p>แยกโซนภาพ AR Target ด้านบน 70% และโซน QR Code ด้านล่าง 30% — Compile ครั้งเดียว เปลี่ยน URL ได้ตลอด!</p>
+    </header>
+
+    <div class="studio-grid">
+      <!-- Left: Studio Controls -->
+      <aside class="panel no-print">
+        <h2>ตั้งค่าการ์ดและส่งออกไฟล์</h2>
+
+        <label class="field-label" for="deploy-url">
+          ลิงก์เว็บ WebAR ของคุณ (หลังจาก Deploy ขึ้น Vercel / GitHub Pages)
+        </label>
+        <input
+          id="deploy-url"
+          class="url-input"
+          type="url"
+          placeholder="https://sorasak1991.github.io/webar-ny2027-lotus-gift/"
+          value="https://sorasak1991.github.io/webar-ny2027-lotus-gift/"
+          autocomplete="off"
+        />
+        <p id="url-hint" class="url-hint">
+          💡 QR Code ด้านขวาจะอัปเดตอัตโนมัติทันทีที่พิมพ์ (ต้องเป็น HTTPS เพื่อให้ iOS/Android เปิดกล้องได้)
+        </p>
+
+        <label class="option-row">
+          <input id="dual-print-toggle" type="checkbox" />
+          <span>พิมพ์สำรอง 2 ใบในกระดาษ A4 แผ่นเดียว</span>
+        </label>
+
+        <div class="btn-stack">
+          <button id="download-target-btn" class="studio-btn btn-gold" type="button">
+            📥 ดาวน์โหลดภาพ Target (.PNG)
+          </button>
+          <button id="print-card-btn" class="studio-btn btn-mint" type="button">
+            🖨️ สั่งปริ้นต์การ์ด (Print A6)
+          </button>
+        </div>
+
+        <div class="workflow-box">
+          <h3>ขั้นตอนใช้งานจริง (4 สเต็ปจบใน 5 นาที)</h3>
+          <ol class="workflow-list">
+            <li>กด <strong>"ดาวน์โหลดภาพ Target (.PNG)"</strong> (จะได้ภาพโซนบน 70% ความละเอียดสูง 1240×1224px)</li>
+            <li>เปิดเว็บ <a href="https://hiukim.github.io/mind-ar-js-doc/tools/compile" target="_blank" rel="noopener">MindAR Image Targets Compiler</a> แล้วอัปโหลดไฟล์ PNG เพื่อสร้าง <code>targets.mind</code></li>
+            <li>นำไฟล์ <code>targets.mind</code> มาวางในโฟลเดอร์ <code>assets/</code> แล้ว Deploy ขึ้น Vercel</li>
+            <li>นำลิงก์ Vercel จริงมากรอกในช่องด้านบน แล้วกด <strong>"สั่งปริ้นต์การ์ด (Print A6)"</strong> ตัดตามเส้นประใส่กล่องได้เลย!</li>
+          </ol>
+          <div class="workflow-note">
+            ✨ <strong>ข้อดีของการแยกโซน:</strong> คุณสามารถสร้าง <code>targets.mind</code> ก่อน Deploy ได้เลย และถ้าเปลี่ยน URL เว็บทีหลังก็แค่พิมพ์ใหม่แล้วปริ้นต์ ไม่ต้องทำ <code>targets.mind</code> ซ้ำ!
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right: Live A6 Postcard Preview & Printable Sheet -->
+      <section class="preview-panel">
+        <div class="preview-meta no-print">
+          <span class="meta-tag">ขนาดจริง: <strong>A6 (10.5 × 14.8 ซม.)</strong></span>
+          <span class="meta-tag">AR Target โซนบน: <strong>High-Contrast 1240×1224px</strong></span>
+        </div>
+
+        <div class="print-sheet">
+          <!-- Primary A6 Card -->
+          <div class="card-cut-wrapper">
+            <article class="a6-card">
+              <div class="card-target-zone">
+                <canvas id="target-canvas" width="1240" height="1224" aria-label="ภาพ AR Target ปีใหม่ 2027"></canvas>
+                <span class="target-zone-badge">AR Target Zone (70%)</span>
+              </div>
+              <div class="card-qr-zone">
+                <div class="qr-box">
+                  <div id="qrcode-primary"></div>
+                </div>
+                <div class="qr-instructions">
+                  <h2 class="qr-title">🎁 สแกนเปิดของขวัญปีใหม่ AR</h2>
+                  <ul class="qr-steps">
+                    <li><strong>1.</strong> สแกน QR ด้วยกล้องมือถือ (Safari / Chrome)</li>
+                    <li><strong>2.</strong> แตะปุ่ม "เปิดกล้องรับของขวัญ"</li>
+                    <li><strong>3.</strong> ส่องกล้องมาที่ภาพด้านบนเพื่อเปิดรางวัล!</li>
+                  </ul>
+                  <span class="qr-tag">HAPPY NEW YEAR 2027 • 2570</span>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <!-- Optional Second Copy on Same A4 Sheet -->
+          <div id="second-card-slot" class="card-cut-wrapper second-card-slot">
+            <article class="a6-card">
+              <div class="card-target-zone">
+                <img id="target-mirror-img" alt="ภาพ AR Target ปีใหม่ 2027 (ใบที่ 2)" />
+              </div>
+              <div class="card-qr-zone">
+                <div class="qr-box">
+                  <div id="qrcode-secondary"></div>
+                </div>
+                <div class="qr-instructions">
+                  <h2 class="qr-title">🎁 สแกนเปิดของขวัญปีใหม่ AR</h2>
+                  <ul class="qr-steps">
+                    <li><strong>1.</strong> สแกน QR ด้วยกล้องมือถือ (Safari / Chrome)</li>
+                    <li><strong>2.</strong> แตะปุ่ม "เปิดกล้องรับของขวัญ"</li>
+                    <li><strong>3.</strong> ส่องกล้องมาที่ภาพด้านบนเพื่อเปิดรางวัล!</li>
+                  </ul>
+                  <span class="qr-tag">HAPPY NEW YEAR 2027 • 2570</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const canvas = document.getElementById('target-canvas');
+      const ctx = canvas.getContext('2d');
+      const mirrorImg = document.getElementById('target-mirror-img');
+      const urlInput = document.getElementById('deploy-url');
+      const urlHint = document.getElementById('url-hint');
+      const downloadBtn = document.getElementById('download-target-btn');
+      const printBtn = document.getElementById('print-card-btn');
+      const dualToggle = document.getElementById('dual-print-toggle');
+      const secondSlot = document.getElementById('second-card-slot');
+
+      function roundRect(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.lineTo(x + w - r, y);
+        c.quadraticCurveTo(x + w, y, x + w, y + r);
+        c.lineTo(x + w, y + h - r);
+        c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        c.lineTo(x + r, y + h);
+        c.quadraticCurveTo(x, y + h, x, y + h - r);
+        c.lineTo(x, y + r);
+        c.quadraticCurveTo(x, y, x + r, y);
+        c.closePath();
+      }
+
+      function drawStar(c, cx, cy, points, outerR, innerR, fill, stroke) {
+        c.save();
+        c.beginPath();
+        for (let i = 0; i < points * 2; i++) {
+          const r = i % 2 === 0 ? outerR : innerR;
+          const a = (i * Math.PI) / points - Math.PI / 2;
+          const px = cx + Math.cos(a) * r;
+          const py = cy + Math.sin(a) * r;
+          if (i === 0) c.moveTo(px, py);
+          else c.lineTo(px, py);
+        }
+        c.closePath();
+        if (fill) {
+          c.fillStyle = fill;
+          c.fill();
+        }
+        if (stroke) {
+          c.strokeStyle = stroke;
+          c.lineWidth = 3;
+          c.stroke();
+        }
+        c.restore();
+      }
+
+      function drawHighContrastFirework(c, cx, cy, radius, rays, primaryColor, secondaryColor) {
+        c.save();
+        for (let i = 0; i < rays; i++) {
+          const a = (i / rays) * Math.PI * 2;
+          const rInner = radius * 0.22;
+          const rOuter = i % 2 === 0 ? radius : radius * 0.68;
+
+          c.strokeStyle = i % 2 === 0 ? primaryColor : secondaryColor;
+          c.lineWidth = i % 2 === 0 ? 6 : 4;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(cx + Math.cos(a) * rInner, cy + Math.sin(a) * rInner);
+          c.lineTo(cx + Math.cos(a) * rOuter, cy + Math.sin(a) * rOuter);
+          c.stroke();
+
+          // Distinct tip dots add crisp keypoints for MindAR tracker
+          c.fillStyle = i % 2 === 0 ? '#fffdf5' : primaryColor;
+          c.beginPath();
+          c.arc(cx + Math.cos(a) * (rOuter + 14), cy + Math.sin(a) * (rOuter + 14), i % 2 === 0 ? 7 : 5, 0, Math.PI * 2);
+          c.fill();
+        }
+        drawStar(c, cx, cy, 8, radius * 0.24, radius * 0.1, '#fff8dc', '#032925');
+        c.restore();
+      }
+
+      /**
+       * Renders a feature-rich, asymmetric, ultra-high-contrast New Year 2027 AR Target
+       * engineered for rock-solid MindAR tracking even in dim evening party light.
+       */
+      function drawARTargetArtwork() {
+        const w = canvas.width;   // 1240
+        const h = canvas.height;  // 1224
+
+        // 1. Deep Emerald Midnight Base
+        const bg = ctx.createLinearGradient(0, 0, w, h);
+        bg.addColorStop(0, '#043c36');
+        bg.addColorStop(0.5, '#022622');
+        bg.addColorStop(1, '#011816');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // 2. Art Deco Asymmetric Sunburst Rays (Strong Radial Edge Anchors)
+        ctx.save();
+        ctx.translate(w * 0.44, h * 0.48);
+        for (let i = 0; i < 24; i++) {
+          ctx.rotate((Math.PI * 2) / 24);
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(0, 210, 180, 0.14)' : 'rgba(245, 197, 66, 0.08)';
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-28, -980);
+          ctx.lineTo(28, -980);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 3. Cream-Ivory Outer Architectural Frame + High-Contrast Geometric Border
+        roundRect(ctx, 26, 26, w - 52, h - 52, 28);
+        ctx.strokeStyle = '#ffe590';
+        ctx.lineWidth = 10;
+        ctx.stroke();
+
+        roundRect(ctx, 48, 48, w - 96, h - 96, 18);
+        ctx.strokeStyle = '#00d2b4';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+
+        // Asymmetric geometric diamond border pips along edges (boosts MindAR corner tracking)
+        for (let i = 0; i < 9; i++) {
+          const tx = 180 + i * 110;
+          ctx.fillStyle = i % 2 === 0 ? '#ffe590' : '#00d2b4';
+          ctx.save();
+          ctx.translate(tx, 48);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillRect(-8, -8, 16, 16);
+          ctx.restore();
+        }
+        for (let i = 0; i < 8; i++) {
+          const ty = 200 + i * 112;
+          ctx.fillStyle = i % 2 === 0 ? '#fff6d6' : '#00d2b4';
+          ctx.beginPath();
+          ctx.arc(48, ty, i % 3 === 0 ? 9 : 6, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = i % 2 === 1 ? '#ffe590' : '#ff7b54';
+          ctx.fillRect(w - 56, ty - 7, 16, 14);
+        }
+
+        // 4. Four UNIQUE Asymmetric Corner Badges (Prevents MindAR orientation confusion)
+        // Top-Left: Bold Gold Shield "2027"
+        ctx.save();
+        roundRect(ctx, 74, 74, 210, 96, 22);
+        ctx.fillStyle = '#fff8e2';
+        ctx.fill();
+        ctx.strokeStyle = '#d4951d';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.fillStyle = '#02352f';
+        ctx.font = '800 58px "Prompt", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('2027', 179, 125);
+        ctx.restore();
+
+        // Top-Right: Mint-Gold Medallion with 8-point Lotus Star
+        ctx.save();
+        ctx.fillStyle = '#00b89e';
+        ctx.beginPath();
+        ctx.arc(w - 134, 134, 62, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fff7d6';
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        drawStar(ctx, w - 134, 134, 8, 44, 18, '#ffe382', '#032925');
+        ctx.restore();
+
+        // Bottom-Left: Thai Year Crest "๒๕๗๐"
+        ctx.save();
+        roundRect(ctx, 74, h - 184, 218, 86, 43);
+        ctx.fillStyle = '#00b89e';
+        ctx.fill();
+        ctx.strokeStyle = '#fff7d6';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.fillStyle = '#022421';
+        ctx.font = '800 46px "Prompt", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('๒๕๗๐', 183, h - 140);
+        ctx.restore();
+
+        // Bottom-Right: Triple Starburst Emblem (Asymmetric vs Bottom-Left)
+        drawStar(ctx, w - 128, h - 142, 6, 48, 22, '#ffe590', '#022421');
+        drawStar(ctx, w - 208, h - 126, 4, 26, 10, '#00e5c3', '#022421');
+        drawStar(ctx, w - 178, h - 196, 5, 22, 10, '#ff8e53', '#022421');
+
+        // 5. High-Contrast Header Typography Banner
+        ctx.save();
+        roundRect(ctx, 298, 84, 646, 166, 26);
+        ctx.fillStyle = '#fffdf5';
+        ctx.fill();
+        ctx.strokeStyle = '#f5c542';
+        ctx.lineWidth = 8;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#006b5e';
+        ctx.font = '800 44px "Prompt", sans-serif';
+        ctx.fillText('HAPPY NEW YEAR 2027', 621, 138);
+
+        ctx.fillStyle = '#b9780a';
+        ctx.font = '800 50px "Prompt", sans-serif';
+        ctx.fillText('สวัสดีปีใหม่ ๒๕๗๐', 621, 204);
+        ctx.restore();
+
+        // 6. Asymmetric Rich-Detail Centerpiece:
+        //    Left-Center: Crisp Illustrated Vector Gift Box (Strong Edges + High Contrast)
+        //    Right-Center: Large + Medium Detailed Firework Bursts
+        drawHighContrastFirework(ctx, 924, 448, 178, 16, '#ffe590', '#00e5c3');
+        drawHighContrastFirework(ctx, 1018, 720, 104, 12, '#ff8e53', '#fff5cc');
+        drawHighContrastFirework(ctx, 206, 412, 92, 12, '#00e5c3', '#ffe590');
+
+        // Cream spotlight medallion behind Gift Box illustration
+        ctx.save();
+        ctx.fillStyle = '#fff9e6';
+        ctx.beginPath();
+        ctx.arc(460, 616, 242, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#f5c542';
+        ctx.lineWidth = 12;
+        ctx.stroke();
+
+        // Inner dashed ring (tons of crisp feature points)
+        ctx.setLineDash([18, 14]);
+        ctx.strokeStyle = '#00897b';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(460, 616, 214, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Illustrated Gift Box Body
+        roundRect(ctx, 316, 558, 288, 218, 18);
+        ctx.fillStyle = '#00897b';
+        ctx.fill();
+        ctx.strokeStyle = '#022e29';
+        ctx.lineWidth = 8;
+        ctx.stroke();
+
+        // Diagonal texture stripes on left & right panels of gift box
+        ctx.save();
+        roundRect(ctx, 316, 558, 288, 218, 18);
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+        ctx.lineWidth = 14;
+        for (let sx = 240; sx < 720; sx += 44) {
+          ctx.beginPath();
+          ctx.moveTo(sx, 540);
+          ctx.lineTo(sx - 90, 790);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Gold vertical + horizontal ribbons on box
+        ctx.fillStyle = '#f5c542';
+        ctx.fillRect(428, 558, 64, 218);
+        ctx.strokeStyle = '#022e29';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(428, 558, 64, 218);
+
+        ctx.fillStyle = '#ffd966';
+        ctx.fillRect(316, 646, 288, 44);
+        ctx.strokeRect(316, 646, 288, 44);
+
+        // Gift Box Lid (slightly tilted dynamically!)
+        ctx.save();
+        ctx.translate(460, 536);
+        ctx.rotate(-0.07);
+        roundRect(ctx, -162, -38, 324, 72, 14);
+        ctx.fillStyle = '#00a896';
+        ctx.fill();
+        ctx.strokeStyle = '#022e29';
+        ctx.lineWidth = 8;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffe07d';
+        ctx.fillRect(-34, -38, 68, 72);
+        ctx.strokeRect(-34, -38, 68, 72);
+
+        // Bold Vector Bow Loops
+        ctx.fillStyle = '#f5c542';
+        ctx.beginPath();
+        ctx.ellipse(-66, -68, 64, 34, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(66, -68, 64, 34, 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ff6f4c';
+        ctx.beginPath();
+        ctx.arc(0, -48, 28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        ctx.restore();
+
+        // 7. Right-Middle Surprise Callout Ribbon (Asymmetric High-Contrast Element)
+        ctx.save();
+        ctx.translate(888, 682);
+        ctx.rotate(-0.05);
+        roundRect(ctx, -184, -84, 368, 168, 26);
+        ctx.fillStyle = '#032925';
+        ctx.fill();
+        ctx.strokeStyle = '#ffe590';
+        ctx.lineWidth = 8;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#00e5c3';
+        ctx.font = '800 34px "Prompt", sans-serif';
+        ctx.fillText('SPECIAL PRIZE', 0, -34);
+
+        ctx.fillStyle = '#fff9df';
+        ctx.font = '800 48px "Prompt", sans-serif';
+        ctx.fillText('ลุ้นของขวัญ!', 0, 28);
+        ctx.restore();
+
+        // Scattered crisp stars & confetti triangles across open regions
+        const stars = [
+          [164, 624, 5, 34, 15, '#ffe590'],
+          [246, 824, 4, 28, 10, '#ff8e53'],
+          [696, 362, 6, 30, 14, '#00e5c3'],
+          [750, 890, 5, 32, 14, '#ffe590'],
+          [1092, 578, 4, 26, 10, '#fff7d6'],
+          [148, 868, 6, 26, 12, '#00d2b4']
+        ];
+        stars.forEach(([sx, sy, pts, r1, r2, col]) => {
+          drawStar(ctx, sx, sy, pts, r1, r2, col, '#022421');
+        });
+
+        // 8. Bottom Target Prompt Ribbon ("ส่องกล้อง AR ตรงนี้เพื่อเปิดรางวัล")
+        ctx.save();
+        roundRect(ctx, 308, h - 184, 624, 86, 43);
+        ctx.fillStyle = '#fff9e6';
+        ctx.fill();
+        ctx.strokeStyle = '#f5c542';
+        ctx.lineWidth = 7;
+        ctx.stroke();
+
+        ctx.fillStyle = '#023832';
+        ctx.font = '800 30px "Prompt", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('✨ ส่องกล้อง AR ภาพนี้เพื่อเปิดรางวัล ✨', w / 2, h - 140);
+        ctx.restore();
+
+        // Sync mirror copy for 2-up print option
+        mirrorImg.src = canvas.toDataURL('image/png');
+      }
+
+      function renderQRCodes(urlStr) {
+        const cleanUrl = (urlStr || '').trim() || 'https://sorasak1991.github.io/webar-ny2027-lotus-gift/';
+
+        if (!cleanUrl.startsWith('https://')) {
+          urlHint.textContent = '⚠️ แนะนำให้ใช้ลิงก์ที่ขึ้นต้นด้วย https:// (เช่น Vercel) เพื่อให้มือถือเปิดกล้องได้ครับ';
+          urlHint.classList.add('warn');
+        } else {
+          urlHint.textContent = '✅ ลิงก์พร้อมใช้งานแล้ว! QR Code อัปเดตเรียบร้อย';
+          urlHint.classList.remove('warn');
+        }
+
+        ['qrcode-primary', 'qrcode-secondary'].forEach((id) => {
+          const el = document.getElementById(id);
+          el.innerHTML = '';
+          if (typeof window.QRCode === 'function') {
+            new window.QRCode(el, {
+              text: cleanUrl,
+              width: 240,
+              height: 240,
+              colorDark: '#022925',
+              colorLight: '#ffffff',
+              correctLevel: window.QRCode.CorrectLevel.M
+            });
+          }
+        });
+      }
+
+      downloadBtn.addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.download = 'lotus-ar-target-2027.png';
+        link.href = canvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      });
+
+      printBtn.addEventListener('click', () => {
+        window.print();
+      });
+
+      dualToggle.addEventListener('change', () => {
+        secondSlot.classList.toggle('enabled', dualToggle.checked);
+      });
+
+      urlInput.addEventListener('input', () => {
+        renderQRCodes(urlInput.value);
+      });
+
+      async function initStudio() {
+        try {
+          if (document.fonts && document.fonts.ready) {
+            await Promise.allSettled([
+              document.fonts.load('800 58px "Prompt"'),
+              document.fonts.load('700 40px "Prompt"')
+            ]);
+            await document.fonts.ready;
+          }
+        } catch (_) {
+          // Proceed gracefully
+        }
+        drawARTargetArtwork();
+        renderQRCodes(urlInput.value);
+      }
+
+      initStudio();
+    })();
+  </script>
+</body>
+</html>
