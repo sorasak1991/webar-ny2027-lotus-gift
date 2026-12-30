@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <!-- Styles -->
-  <link rel="stylesheet" href="./css/style.css?v=6" />
+  <link rel="stylesheet" href="./css/style.css?v=7" />
 
   <!-- Core WebAR & Effects Libraries -->
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
@@ -91,12 +91,12 @@
     <!-- Camera -->
     <a-camera id="ar-camera" position="0 0 0" fov="60" look-controls="enabled: false"></a-camera>
 
-    <!-- Refined Champagne-Gold Studio Lighting -->
-    <a-light type="ambient" color="#e8fffb" intensity="0.72"></a-light>
-    <a-light type="hemisphere" color="#fff9e2" ground-color="#033b35" intensity="0.55"></a-light>
-    <a-light id="key-light" type="directional" color="#fffaf0" intensity="0.78" position="1.4 2.4 2.8"></a-light>
-    <a-light id="rim-light" type="point" color="#ffe082" intensity="1.35" distance="8" position="-1.5 1.8 1.6"></a-light>
-    <a-light id="mint-fill" type="point" color="#00d4b4" intensity="0.65" distance="7" position="1.6 -0.4 1.8"></a-light>
+    <!-- Refined Champagne-Gold Studio Lighting (Directional for distance-invariant brilliance in MindAR) -->
+    <a-light type="ambient" color="#e8fffb" intensity="0.78"></a-light>
+    <a-light type="hemisphere" color="#fff9e2" ground-color="#033b35" intensity="0.58"></a-light>
+    <a-light id="key-light" type="directional" color="#fffaf0" intensity="0.82" position="1.4 2.4 2.8"></a-light>
+    <a-light id="rim-light" type="directional" color="#ffe082" intensity="0.52" position="-1.5 1.8 1.6"></a-light>
+    <a-light id="mint-fill" type="directional" color="#00d4b4" intensity="0.32" position="1.6 -0.4 1.8"></a-light>
 
     <!-- MindAR Image Target Anchor -->
     <a-entity id="ar-target" mindar-image-target="targetIndex: 0"></a-entity>
@@ -421,10 +421,10 @@
   <div id="toast-banner" role="status" aria-live="polite"></div>
 
   <!-- Editable Config (Edit this single file on GitHub from mobile to change photo/text!) -->
-  <script src="./config.js?v=6"></script>
+  <script src="./config.js?v=7"></script>
   <!-- Application Scripts -->
-  <script src="./js/audio.js?v=6"></script>
-  <script src="./js/textures.js?v=6"></script>
-  <script src="./js/app.js?v=6"></script>
+  <script src="./js/audio.js?v=7"></script>
+  <script src="./js/textures.js?v=7"></script>
+  <script src="./js/app.js?v=7"></script>
 </body>
 </html>

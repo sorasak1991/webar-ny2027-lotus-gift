@@ -281,6 +281,7 @@
     const apply = () => {
       const mesh = entityEl.getObject3D('mesh');
       if (!mesh || !mesh.material) return false;
+      mesh.frustumCulled = false;
       mesh.material.map = texture;
       Object.keys(extraProps).forEach((k) => {
         mesh.material[k] = extraProps[k];
@@ -388,6 +389,19 @@
     return (w / Math.max(1, h)) > 1.05 ? MAX_ZOOM_LANDSCAPE : MAX_ZOOM_PORTRAIT;
   }
 
+  function getFloatDist() {
+    const threeCam = dom.camera && dom.camera.getObject3D('camera');
+    if (threeCam && Number.isFinite(threeCam.near) && Number.isFinite(threeCam.far)) {
+      // MindAR 1.2.5 sets camera.near = 10 and camera.far = 100000!
+      // Stay safely ~40x past camera.near (e.g. 400 in MindAR, 2.6 in Demo/Studio) so the 3D card
+      // NEVER gets clipped by the near plane even at 2.5x zoom spinning 360°.
+      const minSafe = Math.max(FLOAT_DIST, threeCam.near * 40);
+      const maxSafe = Math.max(minSafe, threeCam.far * 0.15);
+      return Math.min(minSafe, maxSafe);
+    }
+    return FLOAT_DIST;
+  }
+
   function getFrustumSizeAt(dist) {
     const threeCam = dom.camera && dom.camera.getObject3D('camera');
     if (threeCam && threeCam.projectionMatrix) {
@@ -413,7 +427,8 @@
   }
 
   function getCameraFloatPose() {
-    const { visW, visH } = getFrustumSizeAt(FLOAT_DIST);
+    const floatDist = getFloatDist();
+    const { visW, visH } = getFrustumSizeAt(floatDist);
     const isReveal = state.phase >= 3;
 
     if (!isReveal) {
@@ -421,7 +436,7 @@
       const boxScale = Math.min((visW * 0.56) / 0.64, (visH * 0.34) / 0.68);
       return {
         posY: -0.24 * boxScale,
-        posZ: -FLOAT_DIST,
+        posZ: -floatDist,
         scale: boxScale,
         visW,
         visH
@@ -437,15 +452,15 @@
 
     const isPortrait = visW < visH;
     const safeW = visW * (isPortrait ? 0.94 : 0.84);
-    const safeH = visH * (state.isRotated90 ? 0.72 : (isPortrait ? 0.64 : 0.66));
+    const safeH = visH * (state.isRotated90 ? 0.69 : (isPortrait ? 0.64 : 0.66));
     const fitScale = Math.min(safeW / effW, safeH / effH);
 
-    // Subtle upward shift (+0.025 visH) keeps card centered cleanly above the bottom toolbar
-    const centerY = isPortrait ? (state.isRotated90 ? 0.015 * visH : 0.03 * visH) : 0.02 * visH;
+    // Subtle vertical balance keeps card cleanly clear of top pills and bottom toolbar
+    const centerY = isPortrait ? (state.isRotated90 ? -0.01 * visH : 0.03 * visH) : 0.02 * visH;
 
     return {
       posY: centerY,
-      posZ: -FLOAT_DIST,
+      posZ: -floatDist,
       scale: fitScale,
       visW,
       visH
@@ -1103,7 +1118,7 @@
           state.isRotated90 = distFromNeg90 < 0.35;
 
           // 3. Two-finger pan (reposition while zoomed)
-          const { visW, visH } = getFrustumSizeAt(FLOAT_DIST);
+          const { visW, visH } = getFrustumSizeAt(getFloatDist());
           const sw = Math.max(1, window.innerWidth);
           const sh = Math.max(1, window.innerHeight);
           state.targetPanX += ((m.midX - pinchState.midX) / sw) * visW;
@@ -1292,6 +1307,11 @@
     const onSceneLoaded = () => {
       if (!dom.giftStage.hasAttribute('gift-stage-controller')) {
         dom.giftStage.setAttribute('gift-stage-controller', '');
+      }
+      if (dom.giftStage && dom.giftStage.object3D) {
+        dom.giftStage.object3D.traverse((obj) => {
+          obj.frustumCulled = false;
+        });
       }
       // Pre-warm canvas textures right after fonts load so reveal has zero lag
       initTextures().catch(() => {});
