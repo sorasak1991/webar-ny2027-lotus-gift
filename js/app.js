@@ -3,28 +3,49 @@
  * Handles:
  *  - Strict In-App Browser detection (LINE, Facebook, Instagram, Messenger, TikTok)
  *  - Pre-flight assets/targets.mind validation + soft Fallback 3D switch
- *  - MindAR 1.2.5 + A-Frame 1.5.0 manual lifecycle + Hybrid Smart Lock-On
- *  - 4-Phase Reveal Sequence (Wobble -> Burst+Confetti+Fanfare -> 3D Card -> Twist Hint)
- *  - Interactive Touch/Mouse drag-to-rotate with smooth inertia in Phase 3–4
+ *  - MindAR 1.2.5 + A-Frame 1.5.0 with Anti-Flip Camera-Aligned Upright Anchor
+ *  - Option B ('brief-anchor'): Large upright box on A6 card briefly, then smooth
+ *    one-way detach into Free Full-Screen Floating AR over live camera (never shrinks back!)
+ *  - Option A ('instant-popout'): Immediate pop-out from A6 card to full-screen AR
+ *  - Multi-touch controls: 1-finger 360° rotate, 2-finger pinch-zoom + twist + pan,
+ *    double-tap zoom, plus toolbar buttons (-/+, flip, 90° fullscreen, reset)
+ *  - Uninterrupted Web Audio BGM even after moving away from the printed A6 card
  *  - Instant ?demo=true test mode (zero camera needed)
  */
 (function () {
   'use strict';
 
-  const AUTO_OPEN_MS = 2500;
+  const AUTO_OPEN_MS = 2200;
   const PARTICLE_COUNT = 24;
+  const FLOAT_DIST = 2.6;
+  const MIN_ZOOM = 0.55;
+  const MAX_ZOOM_PORTRAIT = 2.5;
+  const MAX_ZOOM_LANDSCAPE = 1.75;
 
   // Query parameters
   const params = new URLSearchParams(window.location.search);
   const isDemoQuery = params.get('demo') === 'true' || params.get('demo') === '1';
   const forceInAppPreview = params.get('previewInApp'); // optional test helper: 'line' | 'fb'
+  const arModeQuery = params.get('arMode'); // optional override: 'brief' | 'instant'
+
+  function getARPopoutMode() {
+    if (arModeQuery === 'instant' || arModeQuery === '1' || arModeQuery === 'a') {
+      return 'instant-popout';
+    }
+    if (arModeQuery === 'brief' || arModeQuery === '2' || arModeQuery === 'b') {
+      return 'brief-anchor';
+    }
+    const cfg = window.GIFT_CONFIG || {};
+    return cfg.arPopoutMode === 'instant-popout' ? 'instant-popout' : 'brief-anchor';
+  }
 
   // State machine
   const state = {
-    mode: 'idle',        // 'idle' | 'ar' | 'studio'
-    phase: 0,            // 0: idle/scanning, 1: box wobble, 2: burst, 3: card reveal, 4: hint shown
+    mode: 'idle',          // 'idle' | 'ar' | 'studio'
+    phase: 0,              // 0: idle/scanning, 1: box wobble, 2: burst, 3: card reveal, 4: controls shown
     targetVisible: false,
     stageAttach: 'studio', // 'ar' | 'camera-float' | 'studio'
+    freeMode: false,       // One-way detach lock: once true, targetFound never shrinks it back onto tiny A6 card
     texturesReady: false,
     arStarted: false,
     phase1Elapsed: 0,
@@ -32,14 +53,33 @@
     lastWobbleTickStep: -1,
     burstElapsed: 0,
     cardElapsed: 0,
-    // Touch/Mouse drag-to-rotate state for 3D Lotus's Gift Card
+
+    // Interactive 3D Card transform (1-finger rotate, 2-finger pinch-zoom/twist/pan, buttons)
     dragging: false,
-    lastPointerX: 0,
-    lastPointerY: 0,
+    pinching: false,
+    userInteracted: false,
     cardRotY: 0,
     cardRotX: 0,
+    cardRollZ: 0,
+    targetRollZ: 0,
     cardVelY: 0,
     cardVelX: 0,
+    flipAnimTargetY: null,
+
+    // Smooth zoom & pan
+    currentZoom: 1.0,
+    targetZoom: 1.0,
+    panX: 0,
+    panY: 0,
+    targetPanX: 0,
+    targetPanY: 0,
+    isRotated90: false,
+
+    // Double-tap tracking
+    lastTapTime: 0,
+    lastTapX: 0,
+    lastTapY: 0,
+
     timers: []
   };
 
@@ -74,6 +114,12 @@
     prizeBanner: document.getElementById('prize-banner'),
     swipePill: document.getElementById('swipe-pill'),
     lockPill: document.getElementById('lock-pill'),
+    viewControls: document.getElementById('view-controls'),
+    zoomOutBtn: document.getElementById('zoom-out-btn'),
+    zoomInBtn: document.getElementById('zoom-in-btn'),
+    flipBtn: document.getElementById('flip-btn'),
+    rotate90Btn: document.getElementById('rotate90-btn'),
+    resetViewBtn: document.getElementById('reset-view-btn'),
     actionBar: document.getElementById('action-bar'),
     replayBtn: document.getElementById('replay-btn'),
     muteBtn: document.getElementById('mute-btn'),
@@ -334,42 +380,102 @@
   }
 
   /* ========================================================================
-     3. Smart Framing & Hybrid AR Lock-On Component (Runs every A-Frame tick)
+     3. Smart Frustum Framing, Anti-Flip Upright Anchor & Free AR Controller
      ======================================================================== */
-  function getCameraFloatPose() {
+  function getMaxZoom() {
     const w = window.innerWidth || 375;
     const h = window.innerHeight || 812;
-    const aspect = w / h;
+    return (w / Math.max(1, h)) > 1.05 ? MAX_ZOOM_LANDSCAPE : MAX_ZOOM_PORTRAIT;
+  }
+
+  function getFrustumSizeAt(dist) {
+    const threeCam = dom.camera && dom.camera.getObject3D('camera');
+    if (threeCam && threeCam.projectionMatrix) {
+      const e = threeCam.projectionMatrix.elements;
+      const m00 = Math.abs(e[0]);
+      const m11 = Math.abs(e[5]);
+      if (m00 > 0.01 && m11 > 0.01 && Number.isFinite(m00) && Number.isFinite(m11)) {
+        return {
+          visW: (2 * dist) / m00,
+          visH: (2 * dist) / m11
+        };
+      }
+    }
+    const w = window.innerWidth || 375;
+    const h = window.innerHeight || 812;
+    const aspect = w / Math.max(1, h);
+    const vFovRad = (60 * Math.PI) / 180;
+    const visH = 2 * dist * Math.tan(vFovRad / 2);
+    return {
+      visW: visH * aspect,
+      visH
+    };
+  }
+
+  function getCameraFloatPose() {
+    const { visW, visH } = getFrustumSizeAt(FLOAT_DIST);
     const isReveal = state.phase >= 3;
 
-    // Wide 16:10 luxury gold frame (1.32 x 0.825): fills ~86% of portrait phone width cleanly!
-    if (aspect < 0.72) {
+    if (!isReveal) {
+      // Phase 1 & 2 floating gift box: prominent & centered
+      const boxScale = Math.min((visW * 0.56) / 0.64, (visH * 0.34) / 0.68);
       return {
-        posY: isReveal ? -0.66 : -0.42,
-        posZ: isReveal ? -2.72 : -2.55,
-        scale: aspect < 0.5 ? (isReveal ? 0.94 : 0.88) : (isReveal ? 1.0 : 0.92)
+        posY: -0.24 * boxScale,
+        posZ: -FLOAT_DIST,
+        scale: boxScale,
+        visW,
+        visH
       };
     }
+
+    // Phase 3+: Exact frustum-fitted Hero 3D Frame (1.32 x 0.825)
+    // Automatically expands dramatically when rotated 90° on portrait phones!
+    const cosR = Math.abs(Math.cos(state.cardRollZ));
+    const sinR = Math.abs(Math.sin(state.cardRollZ));
+    const effW = 1.32 * cosR + 0.825 * sinR;
+    const effH = 1.32 * sinR + 0.825 * cosR;
+
+    const isPortrait = visW < visH;
+    const safeW = visW * (isPortrait ? 0.94 : 0.84);
+    const safeH = visH * (state.isRotated90 ? 0.72 : (isPortrait ? 0.64 : 0.66));
+    const fitScale = Math.min(safeW / effW, safeH / effH);
+
+    // Subtle upward shift (+0.025 visH) keeps card centered cleanly above the bottom toolbar
+    const centerY = isPortrait ? (state.isRotated90 ? 0.015 * visH : 0.03 * visH) : 0.02 * visH;
+
     return {
-      posY: isReveal ? -0.68 : -0.46,
-      posZ: isReveal ? -2.52 : -2.40,
-      scale: isReveal ? 1.06 : 0.98
+      posY: centerY,
+      posZ: -FLOAT_DIST,
+      scale: fitScale,
+      visW,
+      visH
     };
+  }
+
+  function updateBannerCompactUI() {
+    const shouldCompact = state.phase >= 3 && (state.isRotated90 || state.targetZoom > 1.3);
+    dom.prizeBanner.classList.toggle('compact', shouldCompact);
+    if (dom.rotate90Btn) {
+      dom.rotate90Btn.classList.toggle('active', state.isRotated90);
+    }
   }
 
   function registerSmartAnimatorComponent() {
     if (!window.AFRAME || window.AFRAME.components['gift-stage-controller']) return;
 
     const THREE = window.THREE;
-    // Rotate +90° around X so box's +Y points straight OUT (+Z) of the flat AR card
-    const arUprightOffset = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
-    const floatTiltQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.11, 0, 0));
+    // Slight charming downward presentation tilt facing the camera (NEVER upside-down!)
+    const arBoxTiltQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.14, 0, 0));
+    const floatBoxTiltQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.11, 0, 0));
+    const floatCardTiltQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.02, 0, 0));
     const tmpPos = new THREE.Vector3();
     const tmpQuat = new THREE.Quaternion();
     const tmpScale = new THREE.Vector3();
     const camPos = new THREE.Vector3();
     const camQuat = new THREE.Quaternion();
+    const camUp = new THREE.Vector3();
     const localOffset = new THREE.Vector3();
+    const cardEuler = new THREE.Euler(0, 0, 0, 'XYZ');
     let snappedOnce = false;
 
     window.AFRAME.registerComponent('gift-stage-controller', {
@@ -382,47 +488,101 @@
           return;
         }
 
-        // 1. Update Stage Transform (AR Target vs Camera Float / Studio)
         const camObj = dom.camera.object3D;
         const targetObj = dom.arTarget.object3D;
+        camObj.updateMatrixWorld(true);
+        camObj.getWorldPosition(camPos);
+        camObj.getWorldQuaternion(camQuat);
 
-        if (state.stageAttach === 'ar' && state.targetVisible) {
+        // Smoothly damp zoom, roll, and pan
+        const smoothK = 1 - Math.exp(-10 * dt);
+        state.currentZoom += (state.targetZoom - state.currentZoom) * smoothK;
+        state.cardRollZ += (state.targetRollZ - state.cardRollZ) * smoothK;
+
+        if (state.targetZoom <= 1.05 && !state.pinching) {
+          state.targetPanX *= Math.exp(-6 * dt);
+          state.targetPanY *= Math.exp(-6 * dt);
+        }
+        state.panX += (state.targetPanX - state.panX) * smoothK;
+        state.panY += (state.targetPanY - state.panY) * smoothK;
+
+        // 1. Update Stage Transform:
+        //    - Brief Anchor Mode (Phase 1-2 on A6 card): follows A6 card's 3D position,
+        //      scaled LARGE relative to screen frustum, and ALWAYS camera-aligned upright (never upside-down!)
+        //    - Free Full-Screen AR / Studio Mode: smoothly glides to Hero Center over live camera!
+        let anchoredToValidTarget = false;
+        if (state.stageAttach === 'ar' && state.targetVisible && !state.freeMode) {
           targetObj.updateMatrixWorld(true);
           targetObj.matrixWorld.decompose(tmpPos, tmpQuat, tmpScale);
-          tmpQuat.multiply(arUprightOffset);
-          // Scale nicely relative to MindAR unit-width target
-          tmpScale.multiplyScalar(0.86);
+          const rawDist = tmpPos.distanceTo(camPos);
 
-          if (!snappedOnce) {
-            stageObj.position.copy(tmpPos);
-            stageObj.quaternion.copy(tmpQuat);
-            stageObj.scale.copy(tmpScale);
-            snappedOnce = true;
-          } else {
-            const alpha = 1 - Math.exp(-14 * dt);
-            stageObj.position.lerp(tmpPos, alpha);
-            stageObj.quaternion.slerp(tmpQuat, alpha);
-            stageObj.scale.lerp(tmpScale, alpha);
+          if (rawDist > 0.15 && Number.isFinite(rawDist)) {
+            anchoredToValidTarget = true;
+            const { visW, visH } = getFrustumSizeAt(rawDist);
+            const minDim = Math.min(visW, visH);
+
+            // Prominent scale on the small A6 card (~50% to 66% of screen width, never tiny!)
+            const minScreenScale = (visW * 0.48) / 0.64;
+            const maxScreenScale = (minDim * 0.66) / 0.64;
+            const boostedPhysical = tmpScale.x * 1.9;
+            const anchorScale = Math.min(maxScreenScale, Math.max(minScreenScale, boostedPhysical));
+
+            // Center the box nicely on the A6 card in camera-upright orientation
+            camUp.set(0, 1, 0).applyQuaternion(camQuat);
+            tmpPos.addScaledVector(camUp, -0.22 * anchorScale);
+            tmpQuat.copy(camQuat).multiply(arBoxTiltQuat);
+            tmpScale.set(anchorScale, anchorScale, anchorScale);
+
+            if (!snappedOnce) {
+              stageObj.position.copy(tmpPos);
+              stageObj.quaternion.copy(tmpQuat);
+              stageObj.scale.copy(tmpScale);
+              snappedOnce = true;
+            } else {
+              const alpha = 1 - Math.exp(-12 * dt);
+              stageObj.position.lerp(tmpPos, alpha);
+              stageObj.quaternion.slerp(tmpQuat, alpha);
+              stageObj.scale.lerp(tmpScale, alpha);
+            }
           }
-        } else {
-          // Camera-float (Hybrid Smart Lock-On over live camera) or Studio 3D mode
-          const pose = getCameraFloatPose();
-          camObj.updateMatrixWorld(true);
-          camObj.getWorldPosition(camPos);
-          camObj.getWorldQuaternion(camQuat);
+        }
 
-          localOffset.set(0, pose.posY, pose.posZ).applyQuaternion(camQuat);
+        if (!anchoredToValidTarget) {
+          // Free Full-Screen Floating AR over live camera (or Studio 3D mode)
+          const pose = getCameraFloatPose();
+
+          // Clamp pan so the enlarged card never leaves the visible screen
+          const maxPanX = pose.visW * 0.42 * Math.max(0.2, state.currentZoom - 0.55);
+          const maxPanY = pose.visH * 0.34 * Math.max(0.2, state.currentZoom - 0.55);
+          state.targetPanX = Math.max(-maxPanX, Math.min(maxPanX, state.targetPanX));
+          state.targetPanY = Math.max(-maxPanY, Math.min(maxPanY, state.targetPanY));
+
+          localOffset.set(state.panX, pose.posY + state.panY, pose.posZ).applyQuaternion(camQuat);
           tmpPos.copy(camPos).add(localOffset);
-          tmpQuat.copy(camQuat).multiply(floatTiltQuat);
+          tmpQuat.copy(camQuat).multiply(state.phase >= 3 ? floatCardTiltQuat : floatBoxTiltQuat);
           tmpScale.set(pose.scale, pose.scale, pose.scale);
 
           if (!snappedOnce) {
-            stageObj.position.copy(tmpPos);
-            stageObj.quaternion.copy(tmpQuat);
-            stageObj.scale.copy(tmpScale);
+            // If Option A ('instant-popout') just detected the card with a valid pose, start from card position so it flies out!
+            let usedTargetStart = false;
+            if (state.mode === 'ar' && state.targetVisible) {
+              targetObj.updateMatrixWorld(true);
+              targetObj.getWorldPosition(stageObj.position);
+              if (stageObj.position.distanceTo(camPos) > 0.15) {
+                stageObj.quaternion.copy(tmpQuat);
+                stageObj.scale.setScalar(pose.scale * 0.55);
+                usedTargetStart = true;
+              }
+            }
+            if (!usedTargetStart) {
+              stageObj.position.copy(tmpPos);
+              stageObj.quaternion.copy(tmpQuat);
+              stageObj.scale.copy(tmpScale);
+            }
             snappedOnce = true;
           } else {
-            const alpha = 1 - Math.exp(-8.5 * dt);
+            const lerpRate = state.phase >= 3 ? 6.8 : 8.5;
+            const alpha = 1 - Math.exp(-lerpRate * dt);
             stageObj.position.lerp(tmpPos, alpha);
             stageObj.quaternion.slerp(tmpQuat, alpha);
             stageObj.scale.lerp(tmpScale, alpha);
@@ -432,10 +592,24 @@
         // 2. Subtle Golden Aura Pulse & Slow Rotation
         const tSec = time / 1000;
         const auraScale = 1 + Math.sin(tSec * 3.4) * 0.08;
+        const hideBase = state.phase >= 3 && (state.currentZoom > 1.18 || Math.abs(Math.sin(state.cardRollZ)) > 0.25);
+        const floorTargetScale = hideBase ? 0.001 : (state.phase >= 3 ? 0.55 : 1.0);
+        const curFloorS = dom.auraFloor.object3D.scale.x || 1;
+        const nextFloorS = curFloorS + (floorTargetScale * auraScale - curFloorS) * (1 - Math.exp(-7 * dt));
+
         dom.auraFloor.object3D.rotation.z = tSec * 0.45;
-        dom.auraFloor.object3D.scale.set(auraScale, auraScale, 1);
+        dom.auraFloor.object3D.scale.set(nextFloorS, nextFloorS, 1);
+        dom.auraFloor.object3D.position.y = state.phase >= 3 ? -0.76 : 0.01;
+
+        dom.auraRing.object3D.position.y = state.phase >= 3 ? -0.75 : 0.02;
+        const ringS = hideBase ? 0.001 : (state.phase >= 3 ? 0.55 : 1.0) * (1 + Math.sin(tSec * 4) * 0.05);
+        dom.auraRing.object3D.scale.set(ringS, ringS, 1);
+
+        // Keep back aura safely behind full 360° card rotation radius (z = -0.82)
+        const backAuraS = state.phase >= 3 ? (1.15 + (state.currentZoom - 1) * 0.35) : 1.0;
+        dom.auraBack.object3D.position.set(0, state.phase >= 3 ? 0.02 : 0.45, state.phase >= 3 ? -0.82 : -0.34);
         dom.auraBack.object3D.rotation.z = -tSec * 0.35;
-        dom.auraRing.object3D.scale.set(1 + Math.sin(tSec * 4) * 0.05, 1 + Math.sin(tSec * 4) * 0.05, 1);
+        dom.auraBack.object3D.scale.set(backAuraS, backAuraS, 1);
 
         // Moving subtle highlight light for specular shimmer on the card
         dom.keyLight.object3D.position.set(
@@ -444,13 +618,9 @@
           2.6 + Math.cos(tSec * 0.9) * 0.5
         );
 
-        // 3. Phase 1: Box Wobble + Pop-in + 2.5s Countdown
+        // 3. Phase 1: Box Wobble + Pop-in + Auto-Open Countdown (never stalls if card moves away!)
         if (state.phase === 1) {
-          // Pause countdown only if in strict AR Phase 1 and card temporarily lost
-          const shouldAdvance = state.mode === 'studio' || state.targetVisible;
-          if (shouldAdvance) {
-            state.phase1Elapsed += deltaMs || 16;
-          }
+          state.phase1Elapsed += deltaMs || 16;
 
           const progress = Math.min(1, state.phase1Elapsed / AUTO_OPEN_MS);
           dom.autoOpenFill.style.width = `${(progress * 100).toFixed(1)}%`;
@@ -473,8 +643,8 @@
           dom.boxLid.object3D.position.set(0, 0.475 + Math.abs(Math.sin(phase1Sec * 14)) * 0.028, 0);
           dom.boxLid.object3D.rotation.set(0, 0, Math.cos(phase1Sec * 14) * 0.05);
 
-          // Gentle wobble rattle sound ticks at 0.65s, 1.3s, 1.95s
-          const tickStep = Math.floor(state.phase1Elapsed / 650);
+          // Gentle wobble rattle sound ticks at 0.6s, 1.2s, 1.8s
+          const tickStep = Math.floor(state.phase1Elapsed / 600);
           if (tickStep > state.lastWobbleTickStep && tickStep >= 1 && tickStep <= 3) {
             state.lastWobbleTickStep = tickStep;
             audio.playWobbleTick(tickStep);
@@ -489,12 +659,18 @@
         if (state.phase >= 2) {
           state.burstElapsed += dt;
 
-          // Gently scale box base down a touch once the giant 3D portrait rises so portrait is the hero!
-          const targetBoxScale = state.phase >= 3 ? 0.72 : 1.0;
+          // In Phase 3, gracefully tuck the gift box low beneath the giant hero card
+          // (and fade/hide it when zoomed in or rotated 90° so the photo gets 100% of the stage!)
+          const targetBoxScale = state.phase >= 3 ? (hideBase ? 0.001 : 0.46) : 1.0;
+          const targetBoxY = state.phase >= 3 ? (hideBase ? -1.05 : -0.78) : 0;
           const curScale = dom.giftBoxRoot.object3D.scale.x || 1;
-          const nextBoxScale = curScale + (targetBoxScale - curScale) * (1 - Math.exp(-6 * dt));
+          const nextBoxScale = curScale + (targetBoxScale - curScale) * (1 - Math.exp(-6.5 * dt));
+          const curBoxY = dom.giftBoxRoot.object3D.position.y;
+          const nextBoxY = curBoxY + (targetBoxY - curBoxY) * (1 - Math.exp(-6.5 * dt));
+
           dom.giftBoxRoot.object3D.rotation.z *= Math.exp(-10 * dt);
-          dom.giftBoxRoot.object3D.position.y *= Math.exp(-8 * dt);
+          dom.giftBoxRoot.object3D.rotation.y *= Math.exp(-6 * dt);
+          dom.giftBoxRoot.object3D.position.y = nextBoxY;
           dom.giftBoxRoot.object3D.scale.set(nextBoxScale, nextBoxScale, nextBoxScale);
 
           // Fly lid upward, tilted backward, and fade cleanly out
@@ -536,42 +712,54 @@
           });
         }
 
-        // 5. Phase 3+: BIG Half-Body Portrait Standee Rise, Floating Bob, Smooth 360° Spin & Swipe Inertia
+        // 5. Phase 3+: BIG Centered Hero 3D Frame with Pinch-Zoom, 360° Rotate, Flip & 90° Fullscreen
         if (state.phase >= 3) {
           state.cardElapsed += dt;
-          const riseT = Math.min(1, state.cardElapsed / 0.85);
+          const riseT = Math.min(1, state.cardElapsed / 0.75);
           const riseEase = easeOutBack(riseT);
 
-          // Wide luxury portrait rises cleanly ABOVE the open gift box (y=0.92) so bottom frame never clips the box!
-          const bob = Math.sin(state.cardElapsed * 1.9) * 0.024;
-          const cardY = 0.36 + (0.92 - 0.36) * Math.min(1.05, riseEase) + (riseT >= 1 ? bob : 0);
-          const cardS = Math.max(0.001, Math.min(1.04, riseEase));
+          // Rises from inside the box up to dead center (y = 0.02) so zooming stays perfectly centered!
+          const bob = (state.currentZoom <= 1.25 && !state.dragging && !state.pinching)
+            ? Math.sin(state.cardElapsed * 1.8) * 0.016
+            : 0;
+          const cardY = -0.35 + (0.02 - (-0.35)) * Math.min(1.04, riseEase) + (riseT >= 1 ? bob : 0);
+          const baseRiseScale = Math.max(0.001, Math.min(1.02, riseEase));
+          const finalCardScale = baseRiseScale * state.currentZoom;
 
-          dom.giftCardRig.object3D.position.set(0, cardY, 0.06);
-          dom.giftCardRig.object3D.scale.set(cardS, cardS, cardS);
+          dom.giftCardRig.object3D.position.set(0, cardY, 0.04);
+          dom.giftCardRig.object3D.scale.set(finalCardScale, finalCardScale, finalCardScale);
 
-          if (!state.dragging) {
-            // Smooth graceful 360° auto-spin (slows delicately when facing front so her smile & Lotus's 500 shine!)
-            const frontBias = 0.22 + 0.28 * (1 - Math.max(0, Math.cos(state.cardRotY)));
-            state.cardRotY += (frontBias + state.cardVelY) * dt;
-            state.cardVelY *= Math.exp(-3.8 * dt);
-            state.cardRotX += state.cardVelX * dt;
-            state.cardVelX *= Math.exp(-5.0 * dt);
-            state.cardRotX += (0.03 - state.cardRotX) * (1 - Math.exp(-2.8 * dt));
+          if (state.flipAnimTargetY !== null) {
+            // Smooth programmatic 180° flip animation
+            const diff = state.flipAnimTargetY - state.cardRotY;
+            state.cardRotY += diff * (1 - Math.exp(-9.5 * dt));
+            state.cardRotX += (0 - state.cardRotX) * (1 - Math.exp(-7 * dt));
+            if (Math.abs(diff) < 0.006) {
+              state.cardRotY = state.flipAnimTargetY;
+              state.flipAnimTargetY = null;
+            }
+          } else if (!state.dragging && !state.pinching) {
+            if (!state.userInteracted) {
+              // Gentle front-facing luxury showcase sway so the photo is immediately clear & upright!
+              const targetSwayY = Math.sin(state.cardElapsed * 1.25) * 0.11;
+              state.cardRotY += (targetSwayY - state.cardRotY) * (1 - Math.exp(-4.5 * dt));
+              state.cardRotX += (0.02 - state.cardRotX) * (1 - Math.exp(-4.5 * dt));
+            } else {
+              // Smooth manual swipe inertia — stays where the user turns it!
+              state.cardRotY += state.cardVelY * dt;
+              state.cardVelY *= Math.exp(-4.2 * dt);
+              state.cardRotX += state.cardVelX * dt;
+              state.cardVelX *= Math.exp(-5.2 * dt);
+            }
           }
-          state.cardRotX = Math.max(-0.46, Math.min(0.46, state.cardRotX));
+          state.cardRotX = Math.max(-0.85, Math.min(0.85, state.cardRotX));
 
-          dom.giftCardRig.object3D.rotation.set(state.cardRotX, state.cardRotY, 0);
+          // Euler 'XYZ' applies local Z roll first (e.g. 90° fullscreen), then screen Y yaw, then X pitch
+          cardEuler.set(state.cardRotX, state.cardRotY, state.cardRollZ, 'XYZ');
+          dom.giftCardRig.object3D.quaternion.setFromEuler(cardEuler);
 
-          // Show floating 3D Thai Canvas Plaque only when anchored in physical card mode
-          const showPlaque = state.stageAttach === 'ar';
-          dom.thaiPlaque.setAttribute('visible', showPlaque ? 'true' : 'false');
-          if (showPlaque) {
-            const plaqueT = Math.min(1, Math.max(0, (state.cardElapsed - 0.22) / 0.65));
-            const plaqueScale = Math.max(0.001, easeOutBack(plaqueT));
-            dom.thaiPlaque.object3D.scale.set(plaqueScale, plaqueScale, plaqueScale);
-            dom.thaiPlaque.object3D.position.set(0, 1.54 + Math.sin(state.cardElapsed * 1.9 + 0.8) * 0.018, 0.03);
-          }
+          // Keep floating 3D plaque hidden in Free AR mode (crisp HTML prize banner is at top)
+          dom.thaiPlaque.setAttribute('visible', 'false');
         }
       }
     });
@@ -619,8 +807,27 @@
   }
 
   /* ========================================================================
-     5. 4-Phase Reveal State Machine
+     5. 4-Phase Reveal State Machine (Brief Anchor -> Free Full-Screen AR)
      ======================================================================== */
+  function resetViewTransform(withSound = false) {
+    state.userInteracted = true;
+    state.flipAnimTargetY = null;
+    state.cardVelY = 0;
+    state.cardVelX = 0;
+    state.targetZoom = 1.0;
+    state.targetPanX = 0;
+    state.targetPanY = 0;
+    state.isRotated90 = false;
+    state.targetRollZ = 0;
+
+    // Smoothly turn back to face straight front (nearest multiple of 2π)
+    const nearestFront = Math.round(state.cardRotY / (Math.PI * 2)) * Math.PI * 2;
+    state.flipAnimTargetY = nearestFront;
+
+    updateBannerCompactUI();
+    if (withSound) audio.playButtonClick();
+  }
+
   function reset3DObjects() {
     clearScheduledTimers();
     state.phase1Elapsed = 0;
@@ -628,15 +835,34 @@
     state.burstElapsed = 0;
     state.cardElapsed = 0;
     state.dragging = false;
-    state.cardRotY = -0.35; // Starts slightly angled so front Lotus's 500฿ greets viewer immediately
-    state.cardRotX = 0.04;
+    state.pinching = false;
+    state.userInteracted = false;
+    state.cardRotY = 0; // Faces straight forward clearly on reveal!
+    state.cardRotX = 0.02;
+    state.cardRollZ = 0;
+    state.targetRollZ = 0;
     state.cardVelY = 0;
     state.cardVelX = 0;
+    state.flipAnimTargetY = null;
+    state.currentZoom = 1.0;
+    state.targetZoom = 1.0;
+    state.panX = 0;
+    state.panY = 0;
+    state.targetPanX = 0;
+    state.targetPanY = 0;
+    state.isRotated90 = false;
 
     dom.autoOpenFill.style.width = '0%';
     dom.giftBoxRoot.object3D.position.set(0, 0, 0);
     dom.giftBoxRoot.object3D.rotation.set(0, 0, 0);
     dom.giftBoxRoot.object3D.scale.set(0.001, 0.001, 0.001);
+
+    dom.auraFloor.object3D.position.set(0, 0.01, 0);
+    dom.auraFloor.object3D.scale.set(1, 1, 1);
+    dom.auraRing.object3D.position.set(0, 0.02, 0);
+    dom.auraRing.object3D.scale.set(1, 1, 1);
+    dom.auraBack.object3D.position.set(0, 0.45, -0.34);
+    dom.auraBack.object3D.scale.set(1, 1, 1);
 
     dom.boxLid.setAttribute('visible', 'true');
     dom.boxLid.object3D.position.set(0, 0.475, 0);
@@ -644,8 +870,8 @@
     dom.boxLid.object3D.scale.set(1, 1, 1);
 
     dom.giftCardRig.setAttribute('visible', 'false');
-    dom.giftCardRig.object3D.position.set(0, 0.34, 0);
-    dom.giftCardRig.object3D.rotation.set(0, -0.35, 0);
+    dom.giftCardRig.object3D.position.set(0, -0.35, 0.04);
+    dom.giftCardRig.object3D.rotation.set(0, 0, 0);
     dom.giftCardRig.object3D.scale.set(0.001, 0.001, 0.001);
 
     dom.thaiPlaque.setAttribute('visible', 'false');
@@ -657,11 +883,21 @@
     });
 
     // Reset HUD transitions
-    dom.prizeBanner.classList.remove('visible');
+    dom.prizeBanner.classList.remove('visible', 'compact');
     dom.swipePill.classList.add('hidden');
     dom.lockPill.classList.add('hidden');
+    if (dom.viewControls) dom.viewControls.classList.remove('visible');
+    if (dom.rotate90Btn) dom.rotate90Btn.classList.remove('active');
     dom.actionBar.classList.remove('visible');
     dom.revealHud.classList.add('hidden');
+  }
+
+  function detachToFreeAR() {
+    state.freeMode = true;
+    if (state.mode === 'ar') {
+      state.stageAttach = 'camera-float';
+    }
+    updateLockPillVisibility();
   }
 
   function startPhase1() {
@@ -672,15 +908,26 @@
     dom.phase1Hud.classList.remove('hidden');
     dom.touchStage.classList.remove('hidden');
 
+    const popoutMode = getARPopoutMode();
     if (state.mode === 'ar') {
-      state.stageAttach = state.targetVisible ? 'ar' : 'camera-float';
+      // Option B ('brief-anchor'): anchor upright & large on A6 card briefly during Phase 1-2
+      // Option A ('instant-popout'): fly straight out to center-screen immediately!
+      if (popoutMode === 'brief-anchor' && state.targetVisible) {
+        state.freeMode = false;
+        state.stageAttach = 'ar';
+      } else {
+        state.freeMode = true;
+        state.stageAttach = 'camera-float';
+      }
     } else {
+      state.freeMode = true;
       state.stageAttach = 'studio';
     }
 
     dom.giftStage.setAttribute('visible', 'true');
     // Start or keep continuous luxury festive music gently playing
-    audio.startBGM(0.42);
+    audio.ensureRunning();
+    audio.startBGM(0.45);
     audio.playBoxAppear();
   }
 
@@ -690,6 +937,7 @@
     state.burstElapsed = 0;
 
     dom.phase1Hud.classList.add('hidden');
+    audio.ensureRunning();
 
     // Launch 3D star particles
     particles.forEach((p) => {
@@ -709,7 +957,7 @@
     audio.playOpenFanfare();
     fireNewYearConfetti();
 
-    // Advance to Phase 3 (3D Lotus's Gift Card Reveal)
+    // Advance to Phase 3 (Big 3D Photo Reveal & Free Full-Screen AR Detach)
     scheduleTimer(startPhase3Card, 480);
   }
 
@@ -718,8 +966,11 @@
     state.phase = 3;
     state.cardElapsed = 0;
 
+    // One-way smooth glide from A6 card -> BIG Free Floating AR over live camera!
+    detachToFreeAR();
+
     dom.giftCardRig.setAttribute('visible', 'true');
-    dom.thaiPlaque.setAttribute('visible', state.stageAttach === 'ar' ? 'true' : 'false');
+    dom.thaiPlaque.setAttribute('visible', 'false');
     dom.revealHud.classList.remove('hidden');
 
     // Slight frame delay so CSS transitions animate cleanly
@@ -727,15 +978,17 @@
       dom.prizeBanner.classList.add('visible');
       dom.swipePill.classList.remove('hidden');
       updateLockPillVisibility();
+      updateBannerCompactUI();
     });
 
-    // Show Replay & Mute action bar cleanly after portrait settles (no bottom hint box)
-    scheduleTimer(startPhase4Controls, 950);
+    // Reveal interactive zoom/flip/90° toolbar & Replay/Mute controls promptly
+    scheduleTimer(startPhase4Controls, 550);
   }
 
   function startPhase4Controls() {
     if (state.phase < 3) return;
     state.phase = 4;
+    if (dom.viewControls) dom.viewControls.classList.add('visible');
     dom.actionBar.classList.add('visible');
   }
 
@@ -748,49 +1001,190 @@
   }
 
   /* ========================================================================
-     6. Interactive Touch / Pointer Gestures (Tap Box & Swipe-Rotate Card)
+     6. Multi-Touch Controls (1-Finger 360° Rotate, 2-Finger Pinch/Twist/Pan, Double-Tap)
      ======================================================================== */
   function setupTouchControls() {
     const stage = dom.touchStage;
+    const activePointers = new Map();
+    const pinchState = { dist: 0, angle: 0, midX: 0, midY: 0 };
+    const singleDrag = { downX: 0, downY: 0, downTime: 0, moved: false, lastX: 0, lastY: 0 };
+
+    function getTwoPointerMetrics() {
+      const pts = Array.from(activePointers.values());
+      const p1 = pts[0];
+      const p2 = pts[1];
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      return {
+        dist: Math.hypot(dx, dy),
+        angle: Math.atan2(dy, dx),
+        midX: (p1.x + p2.x) * 0.5,
+        midY: (p1.y + p2.y) * 0.5
+      };
+    }
 
     stage.addEventListener('pointerdown', (e) => {
+      audio.ensureRunning();
+
       if (state.phase === 1) {
         triggerPhase2Open();
         return;
       }
-      if (state.phase >= 3) {
+      if (state.phase < 3) return;
+
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try {
+        stage.setPointerCapture(e.pointerId);
+      } catch (_) {
+        // Safe ignore
+      }
+
+      state.flipAnimTargetY = null;
+
+      if (activePointers.size === 1) {
         state.dragging = true;
-        state.lastPointerX = e.clientX;
-        state.lastPointerY = e.clientY;
+        state.pinching = false;
+        singleDrag.downX = e.clientX;
+        singleDrag.downY = e.clientY;
+        singleDrag.lastX = e.clientX;
+        singleDrag.lastY = e.clientY;
+        singleDrag.downTime = performance.now();
+        singleDrag.moved = false;
         state.cardVelY = 0;
         state.cardVelX = 0;
-        try {
-          stage.setPointerCapture(e.pointerId);
-        } catch (_) {
-          // Safe ignore
-        }
+      } else if (activePointers.size === 2) {
+        state.dragging = false;
+        state.pinching = true;
+        state.userInteracted = true;
+        singleDrag.moved = true;
+        const m = getTwoPointerMetrics();
+        pinchState.dist = m.dist;
+        pinchState.angle = m.angle;
+        pinchState.midX = m.midX;
+        pinchState.midY = m.midY;
       }
     });
 
     stage.addEventListener('pointermove', (e) => {
-      if (!state.dragging || state.phase < 3) return;
-      const dx = e.clientX - state.lastPointerX;
-      const dy = e.clientY - state.lastPointerY;
-      state.lastPointerX = e.clientX;
-      state.lastPointerY = e.clientY;
+      if (!activePointers.has(e.pointerId) || state.phase < 3) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-      state.cardRotY += dx * 0.012;
-      state.cardRotX += dy * 0.007;
-      state.cardVelY = dx * 0.14;
-      state.cardVelX = dy * 0.06;
+      if (activePointers.size === 1 && state.dragging) {
+        const dx = e.clientX - singleDrag.lastX;
+        const dy = e.clientY - singleDrag.lastY;
+        singleDrag.lastX = e.clientX;
+        singleDrag.lastY = e.clientY;
+
+        if (!singleDrag.moved && Math.hypot(e.clientX - singleDrag.downX, e.clientY - singleDrag.downY) > 6) {
+          singleDrag.moved = true;
+          state.userInteracted = true;
+        }
+
+        state.cardRotY += dx * 0.011;
+        state.cardRotX += dy * 0.008;
+        state.cardVelY = dx * 0.13;
+        state.cardVelX = dy * 0.06;
+      } else if (activePointers.size >= 2) {
+        const m = getTwoPointerMetrics();
+        if (pinchState.dist > 8 && m.dist > 8) {
+          // 1. Pinch-to-zoom
+          const ratio = m.dist / pinchState.dist;
+          state.targetZoom = Math.max(MIN_ZOOM, Math.min(getMaxZoom(), state.targetZoom * ratio));
+
+          // 2. Two-finger twist (rotate in screen plane)
+          let dAngle = m.angle - pinchState.angle;
+          if (dAngle > Math.PI) dAngle -= Math.PI * 2;
+          if (dAngle < -Math.PI) dAngle += Math.PI * 2;
+          state.targetRollZ -= dAngle;
+
+          // Keep 90° button highlight synced if user manually twists away
+          const diff90 = state.targetRollZ - (-Math.PI / 2);
+          const distFromNeg90 = Math.abs(Math.atan2(Math.sin(diff90), Math.cos(diff90)));
+          state.isRotated90 = distFromNeg90 < 0.35;
+
+          // 3. Two-finger pan (reposition while zoomed)
+          const { visW, visH } = getFrustumSizeAt(FLOAT_DIST);
+          const sw = Math.max(1, window.innerWidth);
+          const sh = Math.max(1, window.innerHeight);
+          state.targetPanX += ((m.midX - pinchState.midX) / sw) * visW;
+          state.targetPanY -= ((m.midY - pinchState.midY) / sh) * visH;
+
+          updateBannerCompactUI();
+        }
+        pinchState.dist = m.dist;
+        pinchState.angle = m.angle;
+        pinchState.midX = m.midX;
+        pinchState.midY = m.midY;
+      }
     });
 
-    const endDrag = () => {
-      state.dragging = false;
+    const endPointer = (e) => {
+      const wasSingleTap =
+        activePointers.size === 1 &&
+        !state.pinching &&
+        !singleDrag.moved &&
+        state.phase >= 3 &&
+        performance.now() - singleDrag.downTime < 280;
+
+      if (wasSingleTap) {
+        const now = performance.now();
+        const isDoubleTap =
+          now - state.lastTapTime < 340 &&
+          Math.hypot(e.clientX - state.lastTapX, e.clientY - state.lastTapY) < 44;
+
+        if (isDoubleTap) {
+          state.userInteracted = true;
+          if (state.targetZoom > 1.22) {
+            state.targetZoom = 1.0;
+            state.targetPanX = 0;
+            state.targetPanY = 0;
+          } else {
+            state.targetZoom = Math.min(getMaxZoom(), 1.65);
+          }
+          audio.playButtonClick();
+          updateBannerCompactUI();
+          state.lastTapTime = 0;
+        } else {
+          state.lastTapTime = now;
+          state.lastTapX = e.clientX;
+          state.lastTapY = e.clientY;
+        }
+      }
+
+      activePointers.delete(e.pointerId);
+
+      if (activePointers.size === 1) {
+        // Seamlessly transition remaining finger to drag without jump
+        const remaining = Array.from(activePointers.values())[0];
+        singleDrag.lastX = remaining.x;
+        singleDrag.lastY = remaining.y;
+        singleDrag.moved = true;
+        state.pinching = false;
+        state.dragging = true;
+        pinchState.dist = 0;
+      } else if (activePointers.size === 0) {
+        state.dragging = false;
+        state.pinching = false;
+        pinchState.dist = 0;
+      }
     };
 
-    stage.addEventListener('pointerup', endDrag);
-    stage.addEventListener('pointercancel', endDrag);
+    stage.addEventListener('pointerup', endPointer);
+    stage.addEventListener('pointercancel', endPointer);
+
+    // Desktop mouse wheel zoom support
+    stage.addEventListener(
+      'wheel',
+      (e) => {
+        if (state.phase < 3) return;
+        e.preventDefault();
+        state.userInteracted = true;
+        const factor = e.deltaY < 0 ? 1.1 : 0.91;
+        state.targetZoom = Math.max(MIN_ZOOM, Math.min(getMaxZoom(), state.targetZoom * factor));
+        updateBannerCompactUI();
+      },
+      { passive: false }
+    );
   }
 
   /* ========================================================================
@@ -825,6 +1219,7 @@
     stopMindARIfRunning();
     state.mode = 'studio';
     state.stageAttach = 'studio';
+    state.freeMode = true;
 
     dom.landingScreen.classList.add('hidden');
     dom.scanningHud.classList.add('hidden');
@@ -878,6 +1273,7 @@
 
       state.arStarted = true;
       await arSystem.start();
+      audio.ensureRunning();
     } catch (_) {
       state.arStarted = false;
       await enterStudioFallbackMode('ไม่สามารถเปิดกล้องได้ — เปิดโหมดรับของขวัญสำรองให้แล้วครับ');
@@ -907,6 +1303,11 @@
       dom.scene.addEventListener('loaded', onSceneLoaded, { once: true });
     }
 
+    // Ensure music keeps running cleanly right after MindAR camera initializes on iOS Safari
+    dom.scene.addEventListener('arReady', () => {
+      audio.ensureRunning();
+    });
+
     // MindAR error event -> gracefully fall back to 3D mode
     dom.scene.addEventListener('arError', () => {
       if (state.mode === 'ar' && state.phase === 0) {
@@ -914,39 +1315,46 @@
       }
     });
 
-    // MindAR Target Found -> Start Phase 1 OR smoothly re-anchor in Phase 2+
+    // MindAR Target Found -> Start Phase 1 (Option B brief upright anchor or Option A instant pop-out)
+    // Once detached into Free AR Mode (state.freeMode === true), NEVER shrink back onto tiny A6 card!
     dom.arTarget.addEventListener('targetFound', () => {
       if (state.mode !== 'ar') return;
       state.targetVisible = true;
+      audio.ensureRunning();
 
       if (state.phase === 0) {
-        state.stageAttach = 'ar';
         startPhase1();
-      } else {
-        // Hybrid Smart Lock-On: smoothly glide back onto the physical card!
+      } else if (!state.freeMode && state.phase <= 2) {
         state.stageAttach = 'ar';
-        if (state.phase === 1) {
-          dom.giftStage.setAttribute('visible', 'true');
-          dom.phase1Hud.classList.remove('hidden');
-        }
+        dom.giftStage.setAttribute('visible', 'true');
         updateLockPillVisibility();
       }
     });
 
-    // MindAR Target Lost -> Hybrid Smart Lock-On!
+    // MindAR Target Lost -> Seamless Free AR Float! Never disappear, never stall, music keeps playing!
     dom.arTarget.addEventListener('targetLost', () => {
       if (state.mode !== 'ar') return;
       state.targetVisible = false;
+      audio.ensureRunning();
 
-      if (state.phase === 1) {
-        // Before box opens: keep AR integrity; show friendly nudge if card leaves frame
-        showToast('ส่องกล้องกลับไปที่การ์ด หรือแตะปุ่มเพื่อเปิดกล่องได้เลย!', 2200);
-      } else if (state.phase >= 2) {
-        // Phase 2+: NEVER disappear! Glide smoothly to floating center-screen over live camera
-        state.stageAttach = 'camera-float';
-        updateLockPillVisibility();
+      if (state.phase >= 1) {
+        detachToFreeAR();
       }
     });
+
+    // Auto-unrotate 90° mode if user physically turns phone into landscape
+    const handleViewportResize = () => {
+      const w = window.innerWidth || 375;
+      const h = window.innerHeight || 812;
+      if (w > h * 1.05 && state.isRotated90) {
+        state.isRotated90 = false;
+        state.targetRollZ = 0;
+        updateBannerCompactUI();
+      }
+      state.targetZoom = Math.min(state.targetZoom, getMaxZoom());
+    };
+    window.addEventListener('resize', handleViewportResize);
+    window.addEventListener('orientationchange', handleViewportResize);
   }
 
   function updateMuteButtonUI() {
@@ -959,7 +1367,7 @@
     dom.startBtn.addEventListener('click', () => {
       audio.unlock();
       audio.playButtonClick();
-      audio.startBGM(0.42);
+      audio.startBGM(0.45);
 
       if (isDemoQuery) {
         enterStudioFallbackMode();
@@ -981,13 +1389,70 @@
       triggerPhase2Open();
     });
 
-    // Phase 4 Replay button ("ดูอีกรอบ 🔄")
+    // Interactive 3D Controls Toolbar
+    if (dom.zoomOutBtn) {
+      dom.zoomOutBtn.addEventListener('click', () => {
+        audio.ensureRunning();
+        audio.playButtonClick();
+        state.userInteracted = true;
+        state.targetZoom = Math.max(MIN_ZOOM, Number((state.targetZoom - 0.25).toFixed(2)));
+        updateBannerCompactUI();
+      });
+    }
+
+    if (dom.zoomInBtn) {
+      dom.zoomInBtn.addEventListener('click', () => {
+        audio.ensureRunning();
+        audio.playButtonClick();
+        state.userInteracted = true;
+        state.targetZoom = Math.min(getMaxZoom(), Number((state.targetZoom + 0.28).toFixed(2)));
+        updateBannerCompactUI();
+      });
+    }
+
+    if (dom.flipBtn) {
+      dom.flipBtn.addEventListener('click', () => {
+        audio.ensureRunning();
+        audio.playButtonClick();
+        state.userInteracted = true;
+        state.cardVelY = 0;
+        state.cardVelX = 0;
+        const mod = ((state.cardRotY % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const showingFront = mod < Math.PI * 0.5 || mod > Math.PI * 1.5;
+        const baseTurns = Math.round(state.cardRotY / (Math.PI * 2)) * Math.PI * 2;
+        state.flipAnimTargetY = showingFront ? baseTurns + Math.PI : baseTurns;
+      });
+    }
+
+    if (dom.rotate90Btn) {
+      dom.rotate90Btn.addEventListener('click', () => {
+        audio.ensureRunning();
+        audio.playButtonClick();
+        state.userInteracted = true;
+        state.isRotated90 = !state.isRotated90;
+        state.targetRollZ = state.isRotated90 ? -Math.PI / 2 : 0;
+        state.targetPanX = 0;
+        state.targetPanY = 0;
+        if (state.isRotated90) {
+          // Ensure clean full-screen fit without over-zoom clipping
+          state.targetZoom = Math.min(state.targetZoom, 1.35);
+          if (state.targetZoom < 1.0) state.targetZoom = 1.0;
+        }
+        updateBannerCompactUI();
+      });
+    }
+
+    if (dom.resetViewBtn) {
+      dom.resetViewBtn.addEventListener('click', () => {
+        audio.ensureRunning();
+        resetViewTransform(true);
+      });
+    }
+
+    // Phase 4 Replay button ("ดูอีกรอบ ↻")
     dom.replayBtn.addEventListener('click', () => {
       audio.unlock();
       audio.playButtonClick();
-      if (state.mode === 'ar' && !state.targetVisible) {
-        state.stageAttach = 'camera-float';
-      }
       startPhase1();
     });
 

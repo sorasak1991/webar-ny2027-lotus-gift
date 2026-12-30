@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <!-- Styles -->
-  <link rel="stylesheet" href="./css/style.css?v=4" />
+  <link rel="stylesheet" href="./css/style.css?v=6" />
 
   <!-- Core WebAR & Effects Libraries -->
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
@@ -81,7 +81,7 @@
        ====================================================================== -->
   <a-scene
     id="ar-scene"
-    mindar-image="imageTargetSrc: ./assets/targets.mind; autoStart: false; uiLoading: no; uiError: no; uiScanning: no; filterMinCF: 0.0001; filterBeta: 0.001; warmupTolerance: 5; missTolerance: 5;"
+    mindar-image="imageTargetSrc: ./assets/targets.mind; autoStart: false; uiLoading: no; uiError: no; uiScanning: no; filterMinCF: 0.0004; filterBeta: 0.004; warmupTolerance: 3; missTolerance: 6;"
     renderer="colorManagement: true; exposure: 1.04; alpha: true; antialias: true;"
     vr-mode-ui="enabled: false"
     xr-mode-ui="enabled: false"
@@ -380,7 +380,7 @@
   </div>
 
   <!-- ======================================================================
-       8. Phase 3 & 4 Reveal HUD (Luxury Top Banner + Clean Bottom Controls)
+       8. Phase 3 & 4 Reveal HUD (Luxury Top Banner + Interactive 3D Controls)
        ====================================================================== -->
   <section id="reveal-hud" class="hidden" aria-label="เฉลยรางวัล">
     <div class="reveal-top-group">
@@ -392,12 +392,20 @@
         </p>
       </div>
       <div class="status-pills-row">
-        <span id="swipe-pill" class="micro-pill hidden">ปัดนิ้วหมุนดูได้ 360°</span>
-        <span id="lock-pill" class="micro-pill lock-pill hidden">ล็อกภาพกลางจออัตโนมัติ</span>
+        <span id="swipe-pill" class="micro-pill hidden">1 นิ้วหมุน 360° • 2 นิ้วถ่างซูม/บิด</span>
+        <span id="lock-pill" class="micro-pill lock-pill hidden">อิสระ AR • เอาออกจากการ์ดได้</span>
       </div>
     </div>
 
     <div class="reveal-bottom-group">
+      <div id="view-controls" class="view-controls" role="toolbar" aria-label="ควบคุมการแสดงผล 3 มิติ">
+        <button id="zoom-out-btn" class="view-btn icon-btn" type="button" aria-label="ย่อขนาด">−</button>
+        <button id="zoom-in-btn" class="view-btn icon-btn" type="button" aria-label="ขยายขนาด">+</button>
+        <button id="flip-btn" class="view-btn" type="button">พลิกด้าน</button>
+        <button id="rotate90-btn" class="view-btn" type="button">เต็มจอ 90°</button>
+        <button id="reset-view-btn" class="view-btn" type="button">รีเซ็ต</button>
+      </div>
+
       <div id="action-bar" class="action-bar">
         <button id="replay-btn" class="action-btn primary" type="button">
           ดูอีกรอบ ↻
@@ -413,10 +421,10 @@
   <div id="toast-banner" role="status" aria-live="polite"></div>
 
   <!-- Editable Config (Edit this single file on GitHub from mobile to change photo/text!) -->
-  <script src="./config.js"></script>
+  <script src="./config.js?v=6"></script>
   <!-- Application Scripts -->
-  <script src="./js/audio.js?v=5"></script>
-  <script src="./js/textures.js?v=5"></script>
-  <script src="./js/app.js?v=5"></script>
+  <script src="./js/audio.js?v=6"></script>
+  <script src="./js/textures.js?v=6"></script>
+  <script src="./js/app.js?v=6"></script>
 </body>
 </html>

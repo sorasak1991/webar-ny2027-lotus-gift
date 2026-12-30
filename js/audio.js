@@ -37,9 +37,29 @@
         if (document.hidden) {
           this.ctx.suspend().catch(() => {});
         } else if (this.unlocked && !this.muted) {
-          this.ctx.resume().catch(() => {});
+          this.ensureRunning();
         }
       });
+    }
+
+    /**
+     * Ensures AudioContext is actively running (handles iOS Safari 'interrupted' state
+     * after camera permission prompts or MindAR initialization) without restarting music.
+     */
+    ensureRunning() {
+      const ctx = this._ensureContext();
+      if (!ctx) return false;
+      try {
+        if (ctx.state !== 'running') {
+          ctx.resume().catch(() => {});
+        }
+        if (this.bgmActive && this.bgmNextTime < ctx.currentTime - 0.12) {
+          this.bgmNextTime = ctx.currentTime + 0.05;
+        }
+        return true;
+      } catch (_) {
+        return false;
+      }
     }
 
     /**
@@ -111,8 +131,8 @@
       const ctx = this._ensureContext();
       if (!ctx) return false;
       try {
-        if (ctx.state === 'suspended') {
-          ctx.resume();
+        if (ctx.state !== 'running') {
+          ctx.resume().catch(() => {});
         }
         const buffer = ctx.createBuffer(1, 1, 22050);
         const src = ctx.createBufferSource();
@@ -120,6 +140,9 @@
         src.connect(ctx.destination);
         src.start(0);
         this.unlocked = true;
+        if (this.bgmActive && this.bgmNextTime < ctx.currentTime - 0.12) {
+          this.bgmNextTime = ctx.currentTime + 0.05;
+        }
         return true;
       } catch (_) {
         return false;
@@ -309,10 +332,17 @@
     startBGM(level = 0.55) {
       const ctx = this._ensureContext();
       if (!ctx) return;
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state !== 'running') {
+        ctx.resume().catch(() => {});
+      }
 
       this.setBGMLevel(level, 0.6);
-      if (this.bgmActive) return;
+      if (this.bgmActive) {
+        if (this.bgmNextTime < ctx.currentTime - 0.12) {
+          this.bgmNextTime = ctx.currentTime + 0.05;
+        }
+        return;
+      }
 
       this.bgmActive = true;
       this.bgmStep = 0;
@@ -362,6 +392,12 @@
 
       const scheduleLoop = () => {
         if (!this.bgmActive || !this.ctx) return;
+        if (this.ctx.state !== 'running') return;
+
+        // Guard against drift/burst after camera init or temporary OS suspension
+        if (this.bgmNextTime < this.ctx.currentTime - 0.12) {
+          this.bgmNextTime = this.ctx.currentTime + 0.05;
+        }
 
         // Schedule ~0.35s ahead for rock-solid timing on mobile Safari/Chrome
         while (this.bgmNextTime < this.ctx.currentTime + 0.35) {
@@ -434,7 +470,7 @@
     playButtonClick() {
       const ctx = this._ensureContext();
       if (!ctx || this.muted) return;
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
       const t = ctx.currentTime;
       this._voice(1046.5, t, 0.16, { type: 'sine', gain: 0.11, attack: 0.005, overtone: 0.25 });
       this._voice(1567.98, t + 0.035, 0.22, { type: 'sine', gain: 0.08, attack: 0.005 });
@@ -444,7 +480,7 @@
       this.vibrate([25]);
       const ctx = this._ensureContext();
       if (!ctx || this.muted) return;
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
 
       const t = ctx.currentTime;
       const notes = [523.25, 659.25, 783.99, 987.77, 1318.51, 1567.98];
@@ -463,7 +499,7 @@
       this.vibrate(16);
       const ctx = this._ensureContext();
       if (!ctx || this.muted) return;
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
 
       const t = ctx.currentTime;
       const base = step % 2 === 0 ? 783.99 : 880.0;
@@ -475,7 +511,7 @@
       this.vibrate([45, 35, 95]);
       const ctx = this._ensureContext();
       if (!ctx || this.muted) return;
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
 
       const t = ctx.currentTime;
 
