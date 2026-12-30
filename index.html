@@ -254,40 +254,40 @@
       <!-- 3D Star / Firework Particle Burst Container (Populated dynamically in JS) -->
       <a-entity id="burst-particles" position="0 0.45 0"></a-entity>
 
-      <!-- 3D Lotus's Gift Card 500 THB Rig (Rises in Phase 3, Swipe-Rotatable) -->
+      <!-- Large 3D Rotatable Half-Body Portrait Standee (Rises BIG in Phase 3, 360° Swipe-Rotatable) -->
       <a-entity id="gift-card-rig" position="0 0.35 0" scale="0.001 0.001 0.001" visible="false">
-        <!-- Metallic Gold Card Core (gives authentic card edge thickness) -->
+        <!-- Luxury Metallic Gold 3D Core (solid edge thickness when spinning 360°) -->
         <a-box
-          width="0.84"
-          height="0.515"
-          depth="0.018"
+          width="0.935"
+          height="1.215"
+          depth="0.032"
           material="color: #f5c542; metalness: 0.88; roughness: 0.18;"
         ></a-box>
-        <!-- Front Face (High-DPI Canvas Texture) -->
+        <!-- Front Face: High-DPI Half-Body Portrait holding Lotus's 500.- Card -->
         <a-plane
           id="card-front"
-          width="0.88"
-          height="0.555"
-          position="0 0 0.012"
-          material="color: #ffffff; metalness: 0.24; roughness: 0.24; emissive: #092c27; emissiveIntensity: 0.22; transparent: true; alphaTest: 0.05;"
+          width="0.98"
+          height="1.265"
+          position="0 0 0.019"
+          material="color: #ffffff; metalness: 0.12; roughness: 0.34; emissive: #102420; emissiveIntensity: 0.16; transparent: true; alphaTest: 0.05;"
         ></a-plane>
-        <!-- Back Face (High-DPI Canvas Texture) -->
+        <!-- Back Face: Luxury Gold-Emerald New Year 2027 Reverse with Cameo -->
         <a-plane
           id="card-back"
-          width="0.88"
-          height="0.555"
-          position="0 0 -0.012"
+          width="0.98"
+          height="1.265"
+          position="0 0 -0.019"
           rotation="0 180 0"
-          material="color: #ffffff; metalness: 0.24; roughness: 0.24; emissive: #092c27; emissiveIntensity: 0.22; transparent: true; alphaTest: 0.05;"
+          material="color: #ffffff; metalness: 0.18; roughness: 0.28; emissive: #092c27; emissiveIntensity: 0.2; transparent: true; alphaTest: 0.05;"
         ></a-plane>
       </a-entity>
 
       <!-- Floating 3D Thai Canvas Plaque (Zero <a-text>, 100% crisp Thai Canvas Texture) -->
       <a-plane
         id="thai-plaque"
-        position="0 1.24 0"
-        width="1.08"
-        height="0.295"
+        position="0 1.62 0"
+        width="0.98"
+        height="0.24"
         scale="0.001 0.001 0.001"
         visible="false"
         material="color: #ffffff; transparent: true; alphaTest: 0.02; side: double; shader: flat;"
@@ -394,19 +394,12 @@
         </p>
       </div>
       <div class="status-pills-row">
-        <span id="swipe-pill" class="micro-pill hidden">👆 ปัดนิ้วเพื่อหมุนดูบัตรหน้า-หลัง</span>
+        <span id="swipe-pill" class="micro-pill hidden">👆 ปัดนิ้วหมุนดูได้ 360°</span>
         <span id="lock-pill" class="micro-pill lock-pill hidden">✨ ล็อกภาพกลางจออัตโนมัติ</span>
       </div>
     </div>
 
     <div class="reveal-bottom-group">
-      <div id="hint-card" class="hint-card">
-        <div class="hint-badge">🤫 คำใบ้ลับจากกล่องของขวัญ</div>
-        <p class="hint-text">
-          🤫 จุ๊ๆ ของจริงไม่ได้อยู่ในมือถือนะ... ลองพลิกค้นใต้กระดาษฝอยก้นกล่องดูสิ! บัตรตัวจริง 500 บาทซ่อนอยู่ตรงนั้น!
-        </p>
-      </div>
-
       <div id="action-bar" class="action-bar">
         <button id="replay-btn" class="action-btn primary" type="button">
           ดูอีกรอบ 🔄

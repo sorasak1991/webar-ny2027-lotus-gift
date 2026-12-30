@@ -1,10 +1,13 @@
 /**
  * High-DPI HTML5 Canvas Texture Generator for WebAR 3D Objects
- * Waits for `document.fonts.ready` before drawing so Thai vowels & tone marks
- * render 100% crisply (NEVER uses A-Frame <a-text> for Thai text).
+ * Waits for `document.fonts.ready` AND portrait image load before drawing so
+ * the half-body portrait presenting the Lotus's 500.- card and Thai text render
+ * 100% crisply (NEVER uses A-Frame <a-text> for Thai text).
  */
 (function (global) {
   'use strict';
+
+  const PORTRAIT_URL = './assets/gift-giver-portrait.jpg';
 
   function roundRectPath(ctx, x, y, w, h, r) {
     const radius = Math.min(r, w / 2, h / 2);
@@ -39,7 +42,7 @@
     ctx.restore();
   }
 
-  function drawFirework(ctx, cx, cy, radius, rays, color, alpha = 0.4) {
+  function drawFirework(ctx, cx, cy, radius, rays, color, alpha = 0.42) {
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = color;
@@ -48,7 +51,7 @@
       const a = (i / rays) * Math.PI * 2;
       const r0 = radius * 0.24;
       const r1 = i % 2 === 0 ? radius : radius * 0.72;
-      ctx.lineWidth = i % 2 === 0 ? 3.2 : 2;
+      ctx.lineWidth = i % 2 === 0 ? 3.5 : 2.2;
       ctx.beginPath();
       ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
       ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
@@ -56,10 +59,31 @@
 
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(cx + Math.cos(a) * (r1 + 6), cy + Math.sin(a) * (r1 + 6), 2.5, 0, Math.PI * 2);
+      ctx.arc(cx + Math.cos(a) * (r1 + 6), cy + Math.sin(a) * (r1 + 6), 2.8, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
+  }
+
+  function drawImageCover(ctx, img, dx, dy, dw, dh, alignY = 0.22) {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    const scale = Math.max(dw / iw, dh / ih);
+    const sw = dw / scale;
+    const sh = dh / scale;
+    const sx = (iw - sw) / 2;
+    const sy = Math.max(0, Math.min(ih - sh, (ih - sh) * alignY));
+    ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+  }
+
+  function loadImageSafe(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
   }
 
   function toThreeTexture(canvas) {
@@ -76,11 +100,11 @@
   }
 
   /**
-   * 1. Lotus's Gift Card 500 THB — Front Face (1024 x 646, ISO ID-1 proportion)
+   * 1. Front Face — Big Vertical Half-Body Portrait presenting Lotus's 500.- (1024 x 1324)
    */
-  function createCardFrontCanvas() {
+  function createPortraitFrontCanvas(portraitImg) {
     const w = 1024;
-    const h = 646;
+    const h = 1324;
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
@@ -88,214 +112,95 @@
 
     ctx.clearRect(0, 0, w, h);
 
-    // Clip to rounded PVC card silhouette
+    // Clip to luxury rounded portrait frame
     ctx.save();
-    roundRectPath(ctx, 10, 10, w - 20, h - 20, 44);
+    roundRectPath(ctx, 14, 14, w - 28, h - 28, 56);
     ctx.clip();
 
-    // Rich Lotus's Mint -> Teal -> Deep Emerald gradient
+    // Base rich emerald gradient fallback
     const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#00d4b8');
-    bg.addColorStop(0.38, '#00a390');
-    bg.addColorStop(0.75, '#006d60');
-    bg.addColorStop(1, '#033f39');
+    bg.addColorStop(0, '#05463f');
+    bg.addColorStop(0.5, '#022a26');
+    bg.addColorStop(1, '#011816');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Decorative flowing silky ribbon waves
-    ctx.save();
-    ctx.globalAlpha = 0.22;
-    const waveGrad = ctx.createLinearGradient(0, h * 0.2, w, h * 0.9);
-    waveGrad.addColorStop(0, '#a8fff2');
-    waveGrad.addColorStop(1, '#f5c542');
-    ctx.fillStyle = waveGrad;
-    ctx.beginPath();
-    ctx.moveTo(0, h * 0.62);
-    ctx.bezierCurveTo(w * 0.28, h * 0.42, w * 0.62, h * 0.88, w, h * 0.45);
-    ctx.lineTo(w, h);
-    ctx.lineTo(0, h);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+    // Draw high-res half-body portrait prominently edge-to-edge
+    if (portraitImg) {
+      drawImageCover(ctx, portraitImg, 14, 14, w - 28, h - 28, 0.2);
+    }
 
-    // Subtle secondary diagonal mint ribbon
-    ctx.save();
-    ctx.globalAlpha = 0.14;
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.moveTo(w * 0.35, 0);
-    ctx.lineTo(w * 0.72, 0);
-    ctx.lineTo(w * 0.44, h);
-    ctx.lineTo(w * 0.16, h);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+    // Subtle festive vignette at very top & bottom edges for gold readability
+    const bottomFade = ctx.createLinearGradient(0, h - 250, 0, h);
+    bottomFade.addColorStop(0, 'rgba(2, 26, 24, 0)');
+    bottomFade.addColorStop(0.55, 'rgba(2, 26, 24, 0.62)');
+    bottomFade.addColorStop(1, 'rgba(2, 24, 22, 0.92)');
+    ctx.fillStyle = bottomFade;
+    ctx.fillRect(0, h - 250, w, 250);
 
-    // New Year 2027 golden firework motifs
-    drawFirework(ctx, 845, 165, 108, 16, '#ffe590', 0.34);
-    drawFirework(ctx, 180, 485, 76, 12, '#fff0b8', 0.25);
-    drawFourPointStar(ctx, 510, 122, 22, 7, '#ffe89e', 0.9);
-    drawFourPointStar(ctx, 905, 510, 26, 8, '#ffe89e', 0.85);
-    drawFourPointStar(ctx, 415, 530, 15, 5, '#ffffff', 0.75);
-    drawFourPointStar(ctx, 645, 540, 13, 4, '#ffe285', 0.8);
+    // Delicate corner golden stars
+    drawFourPointStar(ctx, 96, 102, 26, 8, '#ffe89e', 0.95);
+    drawFourPointStar(ctx, w - 96, 102, 26, 8, '#ffe89e', 0.95);
+    drawFourPointStar(ctx, 144, 152, 12, 4, '#ffffff', 0.8);
+    drawFourPointStar(ctx, w - 144, 152, 12, 4, '#ffffff', 0.8);
 
-    // Metallic gold inset frame
-    roundRectPath(ctx, 28, 28, w - 56, h - 56, 30);
-    const frameGrad = ctx.createLinearGradient(0, 0, w, h);
-    frameGrad.addColorStop(0, '#fff2bc');
-    frameGrad.addColorStop(0.5, '#f2bd37');
-    frameGrad.addColorStop(1, '#fff0b0');
-    ctx.strokeStyle = frameGrad;
-    ctx.lineWidth = 4;
+    // Sleek luxury gold inner border
+    roundRectPath(ctx, 34, 34, w - 68, h - 68, 42);
+    const innerBorder = ctx.createLinearGradient(0, 0, w, h);
+    innerBorder.addColorStop(0, '#fff2bc');
+    innerBorder.addColorStop(0.5, '#f2bd37');
+    innerBorder.addColorStop(1, '#fff0b0');
+    ctx.strokeStyle = innerBorder;
+    ctx.lineWidth = 5;
     ctx.stroke();
 
-    // Top-left Lotus's Brand Wordmark
-    ctx.save();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 84px "Prompt", sans-serif';
-    ctx.textBaseline = 'top';
-    ctx.shadowColor = 'rgba(0, 40, 35, 0.35)';
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetY = 4;
-    ctx.fillText("Lotus's", 64, 58);
-
-    // Signature warm yellow-gold accent dot beside brand mark
-    const wordWidth = ctx.measureText("Lotus's").width;
-    ctx.shadowBlur = 8;
-    ctx.fillStyle = '#ffd54f';
-    ctx.beginPath();
-    ctx.arc(64 + wordWidth + 20, 126, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // GIFT CARD metallic gold tag under Lotus's
-    roundRectPath(ctx, 66, 162, 186, 40, 20);
-    ctx.fillStyle = 'rgba(2, 42, 38, 0.56)';
+    // Compact bottom festive pill (sits cleanly at bottom edge, never covers hands/card)
+    roundRectPath(ctx, 112, h - 146, w - 224, 78, 39);
+    ctx.fillStyle = 'rgba(2, 34, 30, 0.84)';
     ctx.fill();
     ctx.strokeStyle = '#ffd966';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 3;
     ctx.stroke();
-    ctx.fillStyle = '#ffe89e';
-    ctx.font = '700 21px "Prompt", sans-serif';
+
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('GIFT CARD', 159, 183);
+    const textGrad = ctx.createLinearGradient(0, h - 140, 0, h - 76);
+    textGrad.addColorStop(0, '#fff9df');
+    textGrad.addColorStop(1, '#f5c542');
+    ctx.fillStyle = textGrad;
+    ctx.font = '800 36px "Prompt", sans-serif';
+    ctx.fillText('✨ สวัสดีปีใหม่ ๒๕๗๐ • NEW YEAR 2027 ✨', w / 2, h - 106);
 
-    // Top-right New Year 2027 Edition pill
-    roundRectPath(ctx, 646, 66, 314, 48, 24);
-    ctx.fillStyle = 'rgba(255, 240, 186, 0.16)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 226, 138, 0.72)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = '#fff3c4';
-    ctx.font = '700 22px "Prompt", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('✨ HAPPY NEW YEAR 2027', 803, 91);
-
-    // Subtle glass spotlight panel behind 500.- value
-    roundRectPath(ctx, 486, 198, 474, 246, 30);
-    const panelGrad = ctx.createLinearGradient(486, 198, 960, 444);
-    panelGrad.addColorStop(0, 'rgba(2, 46, 41, 0.62)');
-    panelGrad.addColorStop(1, 'rgba(2, 30, 27, 0.76)');
-    ctx.fillStyle = panelGrad;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 226, 138, 0.62)';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    // Label "มูลค่า" above 500.-
-    ctx.fillStyle = '#9cf8e9';
-    ctx.font = '600 26px "Prompt", sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText('มูลค่าบัตรของขวัญ', 524, 220);
-
-    // Huge luxury gold 500.- number
-    ctx.save();
-    const numGrad = ctx.createLinearGradient(520, 250, 520, 410);
-    numGrad.addColorStop(0, '#fff9de');
-    numGrad.addColorStop(0.45, '#ffd75e');
-    numGrad.addColorStop(1, '#d9981e');
-    ctx.fillStyle = numGrad;
-    ctx.font = '800 124px "Prompt", sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
-    ctx.shadowBlur = 16;
-    ctx.shadowOffsetY = 6;
-    ctx.fillText('500.-', 514, 392);
-
-    const num500W = ctx.measureText('500.-').width;
-    ctx.font = '700 36px "Prompt", sans-serif';
-    ctx.fillStyle = '#ffe89e';
-    ctx.fillText('บาท', 514 + num500W + 10, 388);
-    ctx.restore();
-
-    // Decorative chip icon (left middle, gives authentic gift-card look)
-    roundRectPath(ctx, 68, 286, 108, 80, 14);
-    const chipGrad = ctx.createLinearGradient(68, 286, 176, 366);
-    chipGrad.addColorStop(0, '#fff2ba');
-    chipGrad.addColorStop(0.5, '#e8b538');
-    chipGrad.addColorStop(1, '#c78c1a');
-    ctx.fillStyle = chipGrad;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(90, 58, 4, 0.5)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(68, 314); ctx.lineTo(176, 314);
-    ctx.moveTo(68, 338); ctx.lineTo(176, 338);
-    ctx.moveTo(104, 286); ctx.lineTo(104, 366);
-    ctx.moveTo(140, 286); ctx.lineTo(140, 366);
-    ctx.stroke();
-
-    // Bottom-left Thai Title & Year
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 42px "Prompt", sans-serif';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
-    ctx.shadowBlur = 8;
-    ctx.fillText('บัตรของขวัญโลตัส', 66, 518);
-
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#ffe79b';
-    ctx.font = '500 25px "Prompt", sans-serif';
-    ctx.fillText('สวัสดีปีใหม่ ๒๕๗๐  •  SPECIAL PRIZE', 66, 564);
-
-    // Bottom-right subtle festive stamp
-    ctx.textAlign = 'right';
-    ctx.fillStyle = 'rgba(220, 255, 248, 0.84)';
-    ctx.font = '600 22px "Prompt", sans-serif';
-    ctx.fillText('THB 500.00', w - 66, 564);
-
-    // Diagonal glossy sheen overlay
-    const sheen = ctx.createLinearGradient(0, 0, w * 0.8, h * 0.8);
-    sheen.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
-    sheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.03)');
+    // Diagonal subtle studio glass reflection sheen
+    const sheen = ctx.createLinearGradient(0, 0, w * 0.85, h * 0.65);
+    sheen.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+    sheen.addColorStop(0.24, 'rgba(255, 255, 255, 0.02)');
     sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
-    sheen.addColorStop(1, 'rgba(0, 0, 0, 0.08)');
+    sheen.addColorStop(1, 'rgba(0, 0, 0, 0.05)');
     ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, w, h);
 
     ctx.restore();
 
-    // Outer subtle metallic edge stroke
-    roundRectPath(ctx, 10, 10, w - 20, h - 20, 44);
-    ctx.strokeStyle = '#f5c542';
-    ctx.lineWidth = 6;
+    // Thick outer metallic gold rim
+    roundRectPath(ctx, 14, 14, w - 28, h - 28, 56);
+    const rimGrad = ctx.createLinearGradient(0, 0, w, h);
+    rimGrad.addColorStop(0, '#ffe89e');
+    rimGrad.addColorStop(0.5, '#d9981e');
+    rimGrad.addColorStop(1, '#fff1b8');
+    ctx.strokeStyle = rimGrad;
+    ctx.lineWidth = 10;
     ctx.stroke();
 
     return canvas;
   }
 
   /**
-   * 2. Lotus's Gift Card — Back Face (1024 x 646)
+   * 2. Back Face — Luxury Emerald-Gold New Year 2027 Edition with Circular Portrait Cameo (1024 x 1324)
    */
-  function createCardBackCanvas() {
+  function createPortraitBackCanvas(portraitImg) {
     const w = 1024;
-    const h = 646;
+    const h = 1324;
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
@@ -304,93 +209,124 @@
     ctx.clearRect(0, 0, w, h);
 
     ctx.save();
-    roundRectPath(ctx, 10, 10, w - 20, h - 20, 44);
+    roundRectPath(ctx, 14, 14, w - 28, h - 28, 56);
     ctx.clip();
 
-    // Satin deep emerald background
+    // Rich satin emerald gradient
     const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#044c44');
-    bg.addColorStop(0.55, '#03332e');
-    bg.addColorStop(1, '#021e1b');
+    bg.addColorStop(0, '#055249');
+    bg.addColorStop(0.5, '#033530');
+    bg.addColorStop(1, '#011c19');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle decorative starburst watermark
-    drawFirework(ctx, 860, 480, 130, 16, '#f5c542', 0.14);
+    // Golden festive fireworks
+    drawFirework(ctx, 195, 220, 120, 16, '#ffe590', 0.34);
+    drawFirework(ctx, 835, 250, 100, 14, '#00e5c3', 0.28);
+    drawFirework(ctx, 820, 1080, 118, 16, '#ffe590', 0.28);
+    drawFirework(ctx, 210, 1060, 90, 12, '#00e5c3', 0.24);
 
-    // Magnetic stripe across top
-    ctx.fillStyle = '#121817';
-    ctx.fillRect(0, 74, w, 92);
-    const stripeTrim = ctx.createLinearGradient(0, 0, w, 0);
-    stripeTrim.addColorStop(0, '#c98c1e');
-    stripeTrim.addColorStop(0.5, '#ffe694');
-    stripeTrim.addColorStop(1, '#c98c1e');
-    ctx.fillStyle = stripeTrim;
-    ctx.fillRect(0, 166, w, 5);
+    // Inner gold double border
+    roundRectPath(ctx, 40, 40, w - 80, h - 80, 38);
+    ctx.strokeStyle = '#f5c542';
+    ctx.lineWidth = 5;
+    ctx.stroke();
 
-    // Info cream panel
-    roundRectPath(ctx, 58, 210, w - 116, 178, 22);
-    ctx.fillStyle = 'rgba(255, 253, 246, 0.94)';
+    // Top festive badge
+    roundRectPath(ctx, 212, 86, w - 424, 68, 34);
+    ctx.fillStyle = 'rgba(245, 197, 66, 0.16)';
     ctx.fill();
-
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = '#006b5e';
-    ctx.font = '700 32px "Prompt", sans-serif';
-    ctx.fillText("บัตรของขวัญโลตัส (Lotus's Gift Card)", 90, 234);
-
-    ctx.fillStyle = '#1a3834';
-    ctx.font = '600 25px "Prompt", sans-serif';
-    ctx.fillText('มูลค่า 500 บาท  •  ของขวัญจับฉลากปีใหม่ 2027 (2570)', 90, 286);
-
-    ctx.fillStyle = '#b4720d';
-    ctx.font = '600 23px "Prompt", sans-serif';
-    ctx.fillText('🤫 อย่าลืมพลิกค้นใต้กระดาษฝอยก้นกล่อง บัตรตัวจริงรออยู่!', 90, 332);
-
-    // Left bottom brand signature
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 54px "Prompt", sans-serif';
-    ctx.fillText("Lotus's", 64, 448);
-    ctx.fillStyle = '#ffe590';
-    ctx.font = '500 22px "Prompt", sans-serif';
-    ctx.fillText('HAPPY NEW YEAR 2027', 66, 518);
-
-    // Right bottom crisp vector barcode box
-    roundRectPath(ctx, 560, 428, 404, 152, 18);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-
-    // Deterministic clean barcode bars
-    const pattern = '1011001010011101001011010011010110010101110010110101001101011001';
-    const startX = 594;
-    const barW = 5.2;
-    ctx.fillStyle = '#111111';
-    for (let i = 0; i < pattern.length; i++) {
-      if (pattern[i] === '1') {
-        ctx.fillRect(startX + i * barW, 448, barW - 0.8, 82);
-      }
-    }
-    ctx.fillStyle = '#222222';
-    ctx.font = '600 22px "Prompt", sans-serif';
+    ctx.strokeStyle = '#ffe285';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
     ctx.textAlign = 'center';
-    ctx.fillText('NY2027 - 0500 - 2570', 762, 540);
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff0b8';
+    ctx.font = '700 32px "Prompt", sans-serif';
+    ctx.fillText('✨ HAPPY NEW YEAR 2027 ✨', w / 2, 121);
+
+    // Circular gold-framed portrait cameo in center-upper area
+    const cx = w / 2;
+    const cy = 478;
+    const radius = 268;
+
+    // Soft golden glow behind cameo
+    const glow = ctx.createRadialGradient(cx, cy, radius * 0.7, cx, cy, radius * 1.28);
+    glow.addColorStop(0, 'rgba(255, 226, 138, 0.42)');
+    glow.addColorStop(1, 'rgba(255, 226, 138, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 1.28, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (portraitImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.clip();
+      drawImageCover(ctx, portraitImg, cx - radius, cy - radius, radius * 2, radius * 2, 0.18);
+      ctx.restore();
+    }
+
+    // Metallic ring around cameo
+    ctx.strokeStyle = '#ffe48c';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Big Thai celebration typography below cameo
+    const headlineGrad = ctx.createLinearGradient(0, 790, 0, 885);
+    headlineGrad.addColorStop(0, '#fff9de');
+    headlineGrad.addColorStop(1, '#f5c542');
+    ctx.fillStyle = headlineGrad;
+    ctx.font = '800 66px "Prompt", sans-serif';
+    ctx.fillText('🎉 ยินดีด้วย!', w / 2, 845);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 44px "Prompt", sans-serif';
+    ctx.fillText('สวัสดีปีใหม่ ๒๕๗๐', w / 2, 926);
+
+    // Sleek mint-gold Lotus's 500.- prize pill
+    roundRectPath(ctx, 136, 994, w - 272, 168, 34);
+    const prizeBg = ctx.createLinearGradient(136, 994, w - 136, 1162);
+    prizeBg.addColorStop(0, 'rgba(0, 185, 160, 0.34)');
+    prizeBg.addColorStop(1, 'rgba(2, 42, 38, 0.85)');
+    ctx.fillStyle = prizeBg;
+    ctx.fill();
+    ctx.strokeStyle = '#ffd966';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.fillStyle = '#a6fff0';
+    ctx.font = '600 34px "Prompt", sans-serif';
+    ctx.fillText("บัตรของขวัญโลตัส (Lotus's)", w / 2, 1046);
+
+    ctx.fillStyle = '#ffe694';
+    ctx.font = '800 58px "Prompt", sans-serif';
+    ctx.fillText('มูลค่า 500.- บาท', w / 2, 1114);
+
+    // Small decorative stars
+    drawFourPointStar(ctx, 130, 845, 20, 6, '#ffe590', 0.9);
+    drawFourPointStar(ctx, w - 130, 845, 20, 6, '#ffe590', 0.9);
 
     ctx.restore();
 
-    roundRectPath(ctx, 10, 10, w - 20, h - 20, 44);
+    // Thick outer metallic gold rim
+    roundRectPath(ctx, 14, 14, w - 28, h - 28, 56);
     ctx.strokeStyle = '#f5c542';
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 10;
     ctx.stroke();
 
     return canvas;
   }
 
   /**
-   * 3. Floating 3D Thai Plaque above the card (1024 x 280, transparent exterior)
+   * 3. Floating 3D Thai Plaque above the portrait (1024 x 250, transparent exterior)
    */
   function createThaiPlaqueCanvas() {
     const w = 1024;
-    const h = 280;
+    const h = 250;
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
@@ -398,22 +334,20 @@
 
     ctx.clearRect(0, 0, w, h);
 
-    // Outer glow & emerald glass plaque
     ctx.save();
-    roundRectPath(ctx, 26, 26, w - 52, h - 52, 42);
-    const bg = ctx.createLinearGradient(0, 26, 0, h - 26);
+    roundRectPath(ctx, 24, 22, w - 48, h - 44, 42);
+    const bg = ctx.createLinearGradient(0, 22, 0, h - 22);
     bg.addColorStop(0, 'rgba(3, 62, 55, 0.94)');
     bg.addColorStop(1, 'rgba(2, 30, 27, 0.96)');
     ctx.fillStyle = bg;
     ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 6;
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 5;
     ctx.fill();
     ctx.restore();
 
-    // Luxury gold border
-    roundRectPath(ctx, 26, 26, w - 52, h - 52, 42);
-    const borderGrad = ctx.createLinearGradient(26, 0, w - 26, 0);
+    roundRectPath(ctx, 24, 22, w - 48, h - 44, 42);
+    const borderGrad = ctx.createLinearGradient(24, 0, w - 24, 0);
     borderGrad.addColorStop(0, '#c98c1e');
     borderGrad.addColorStop(0.5, '#fff0b3');
     borderGrad.addColorStop(1, '#c98c1e');
@@ -421,24 +355,21 @@
     ctx.lineWidth = 6;
     ctx.stroke();
 
-    // Corner sparkles
-    drawFourPointStar(ctx, 84, 140, 22, 7, '#ffe590', 0.95);
-    drawFourPointStar(ctx, w - 84, 140, 22, 7, '#ffe590', 0.95);
+    drawFourPointStar(ctx, 84, h / 2, 22, 7, '#ffe590', 0.95);
+    drawFourPointStar(ctx, w - 84, h / 2, 22, 7, '#ffe590', 0.95);
 
-    // Line 1: 🎉 ยินดีด้วย! สวัสดีปีใหม่ 2570
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const titleGrad = ctx.createLinearGradient(0, 68, 0, 146);
+    const titleGrad = ctx.createLinearGradient(0, 56, 0, 128);
     titleGrad.addColorStop(0, '#fff7d4');
     titleGrad.addColorStop(1, '#f5c542');
     ctx.fillStyle = titleGrad;
-    ctx.font = '800 54px "Prompt", sans-serif';
-    ctx.fillText('🎉 ยินดีด้วย! สวัสดีปีใหม่ 2570', w / 2, 108);
+    ctx.font = '800 50px "Prompt", sans-serif';
+    ctx.fillText('🎉 ยินดีด้วย! สวัสดีปีใหม่ 2570', w / 2, 95);
 
-    // Line 2: บัตรของขวัญโลตัส มูลค่า 500 บาท
     ctx.fillStyle = '#a4fff0';
-    ctx.font = '600 40px "Prompt", sans-serif';
-    ctx.fillText('บัตรของขวัญโลตัส มูลค่า 500 บาท', w / 2, 184);
+    ctx.font = '600 36px "Prompt", sans-serif';
+    ctx.fillText('บัตรของขวัญโลตัส มูลค่า 500 บาท', w / 2, 166);
 
     return canvas;
   }
@@ -462,7 +393,6 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
 
-    // Subtle soft rays
     ctx.save();
     ctx.translate(c, c);
     for (let i = 0; i < 12; i++) {
@@ -513,7 +443,7 @@
           document.fonts.load('500 28px "Prompt"'),
           document.fonts.load('600 36px "Prompt"'),
           document.fonts.load('700 48px "Prompt"'),
-          document.fonts.load('800 84px "Prompt"')
+          document.fonts.load('800 66px "Prompt"')
         ]);
         await document.fonts.ready;
       }
@@ -523,10 +453,14 @@
   }
 
   async function createAll() {
-    await waitForThaiFonts();
+    const [, portraitImg] = await Promise.all([
+      waitForThaiFonts(),
+      loadImageSafe(PORTRAIT_URL)
+    ]);
+
     return {
-      cardFront: toThreeTexture(createCardFrontCanvas()),
-      cardBack: toThreeTexture(createCardBackCanvas()),
+      cardFront: toThreeTexture(createPortraitFrontCanvas(portraitImg)),
+      cardBack: toThreeTexture(createPortraitBackCanvas(portraitImg)),
       plaque: toThreeTexture(createThaiPlaqueCanvas()),
       aura: toThreeTexture(createAuraCanvas()),
       sparkle: toThreeTexture(createSparkleCanvas())

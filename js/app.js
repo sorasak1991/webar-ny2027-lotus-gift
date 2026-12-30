@@ -74,7 +74,6 @@
     prizeBanner: document.getElementById('prize-banner'),
     swipePill: document.getElementById('swipe-pill'),
     lockPill: document.getElementById('lock-pill'),
-    hintCard: document.getElementById('hint-card'),
     actionBar: document.getElementById('action-bar'),
     replayBtn: document.getElementById('replay-btn'),
     muteBtn: document.getElementById('mute-btn'),
@@ -341,19 +340,21 @@
     const w = window.innerWidth || 375;
     const h = window.innerHeight || 812;
     const aspect = w / h;
+    const isReveal = state.phase >= 3;
 
     // Portrait phones (375x812, 414x896) vs Landscape / Desktop
+    // Shift down slightly in Phase 3+ so the BIG vertical half-body portrait fills the center majestically!
     if (aspect < 0.72) {
       return {
-        posY: -0.50,
-        posZ: -2.65,
-        scale: aspect < 0.5 ? 0.84 : 0.90
+        posY: isReveal ? -0.78 : -0.44,
+        posZ: isReveal ? -2.62 : -2.55,
+        scale: aspect < 0.5 ? (isReveal ? 0.94 : 0.88) : (isReveal ? 0.98 : 0.92)
       };
     }
     return {
-      posY: -0.54,
-      posZ: -2.45,
-      scale: 0.98
+      posY: isReveal ? -0.76 : -0.48,
+      posZ: isReveal ? -2.55 : -2.42,
+      scale: isReveal ? 1.0 : 0.98
     };
   }
 
@@ -489,12 +490,13 @@
         if (state.phase >= 2) {
           state.burstElapsed += dt;
 
-          // Settle box base gently down
-          const boxSettle = Math.min(1, state.burstElapsed / 0.35);
-          const settleScale = 1 - Math.sin(boxSettle * Math.PI) * 0.08;
+          // Gently scale box base down a touch once the giant 3D portrait rises so portrait is the hero!
+          const targetBoxScale = state.phase >= 3 ? 0.72 : 1.0;
+          const curScale = dom.giftBoxRoot.object3D.scale.x || 1;
+          const nextBoxScale = curScale + (targetBoxScale - curScale) * (1 - Math.exp(-6 * dt));
           dom.giftBoxRoot.object3D.rotation.z *= Math.exp(-10 * dt);
           dom.giftBoxRoot.object3D.position.y *= Math.exp(-8 * dt);
-          dom.giftBoxRoot.object3D.scale.set(settleScale, settleScale, settleScale);
+          dom.giftBoxRoot.object3D.scale.set(nextBoxScale, nextBoxScale, nextBoxScale);
 
           // Fly lid upward, tilted backward, and fade cleanly out
           if (state.burstElapsed < 1.1) {
@@ -535,39 +537,38 @@
           });
         }
 
-        // 5. Phase 3+: 3D Lotus's Gift Card Rise, Floating Bob, Auto-Spin & Interactive Swipe Inertia
+        // 5. Phase 3+: BIG Half-Body Portrait Standee Rise, Floating Bob, Smooth 360° Spin & Swipe Inertia
         if (state.phase >= 3) {
           state.cardElapsed += dt;
           const riseT = Math.min(1, state.cardElapsed / 0.85);
           const riseEase = easeOutBack(riseT);
 
-          // Card rises from box interior (y=0.34) to hero display height (y=0.82) + gentle bob
-          const bob = Math.sin(state.cardElapsed * 2.1) * 0.032;
-          const cardY = 0.34 + (0.82 - 0.34) * Math.min(1.08, riseEase) + (riseT >= 1 ? bob : 0);
-          const cardS = Math.max(0.001, Math.min(1.06, riseEase));
+          // Portrait rises from box interior (y=0.32) up to prominent hero height (y=0.92) + gentle bob
+          const bob = Math.sin(state.cardElapsed * 2.0) * 0.028;
+          const cardY = 0.32 + (0.92 - 0.32) * Math.min(1.06, riseEase) + (riseT >= 1 ? bob : 0);
+          const cardS = Math.max(0.001, Math.min(1.04, riseEase));
 
-          dom.giftCardRig.object3D.position.set(0, cardY, 0.04);
+          dom.giftCardRig.object3D.position.set(0, cardY, 0.06);
           dom.giftCardRig.object3D.scale.set(cardS, cardS, cardS);
 
           if (!state.dragging) {
-            // Smooth gentle auto-spin when untouched + velocity decay from swipe
-            state.cardRotY += (0.48 + state.cardVelY) * dt;
+            // Smooth graceful 360° auto-spin (slightly slower when facing front so face shines longer!)
+            const frontBias = 0.24 + 0.26 * (1 - Math.max(0, Math.cos(state.cardRotY)));
+            state.cardRotY += (frontBias + state.cardVelY) * dt;
             state.cardVelY *= Math.exp(-3.8 * dt);
             state.cardRotX += state.cardVelX * dt;
             state.cardVelX *= Math.exp(-5.0 * dt);
-            // Gently level out pitch angle back toward slight hero tilt
-            state.cardRotX += (0.04 - state.cardRotX) * (1 - Math.exp(-2.8 * dt));
+            state.cardRotX += (0.03 - state.cardRotX) * (1 - Math.exp(-2.8 * dt));
           }
-          // Clamp vertical tilt so card stays graceful
-          state.cardRotX = Math.max(-0.52, Math.min(0.52, state.cardRotX));
+          state.cardRotX = Math.max(-0.48, Math.min(0.48, state.cardRotX));
 
           dom.giftCardRig.object3D.rotation.set(state.cardRotX, state.cardRotY, 0);
 
-          // 3D Thai Canvas Plaque pops cleanly above the card
+          // 3D Thai Canvas Plaque pops cleanly above the big portrait
           const plaqueT = Math.min(1, Math.max(0, (state.cardElapsed - 0.22) / 0.65));
           const plaqueScale = Math.max(0.001, easeOutBack(plaqueT));
           dom.thaiPlaque.object3D.scale.set(plaqueScale, plaqueScale, plaqueScale);
-          dom.thaiPlaque.object3D.position.set(0, 1.30 + Math.sin(state.cardElapsed * 2.1 + 0.8) * 0.02, 0.02);
+          dom.thaiPlaque.object3D.position.set(0, 1.72 + Math.sin(state.cardElapsed * 2.0 + 0.8) * 0.018, 0.03);
         }
       }
     });
@@ -656,7 +657,6 @@
     dom.prizeBanner.classList.remove('visible');
     dom.swipePill.classList.add('hidden');
     dom.lockPill.classList.add('hidden');
-    dom.hintCard.classList.remove('visible');
     dom.actionBar.classList.remove('visible');
     dom.revealHud.classList.add('hidden');
   }
@@ -724,14 +724,13 @@
       updateLockPillVisibility();
     });
 
-    // Advance to Phase 4 (Twist Hiding Spot Hint)
-    scheduleTimer(startPhase4Hint, 1650);
+    // Show Replay & Mute action bar cleanly after portrait settles (no bottom hint box)
+    scheduleTimer(startPhase4Controls, 950);
   }
 
-  function startPhase4Hint() {
+  function startPhase4Controls() {
     if (state.phase < 3) return;
     state.phase = 4;
-    dom.hintCard.classList.add('visible');
     dom.actionBar.classList.add('visible');
   }
 
