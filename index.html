@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#032b27" />
+  <meta name="theme-color" content="#031d1a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>ของขวัญปีใหม่ 2027 — WebAR เซอร์ไพรส์บัตรของขวัญโลตัส</title>
+  <title>ของขวัญปีใหม่ 2027 — สวัสดีปีใหม่ ๒๕๗๐</title>
 
-  <!-- Google Fonts: Prompt (Thai + Latin crisp typography) -->
+  <!-- Google Fonts: Prompt (Thai) + Cormorant Garamond (Luxury Gold Display) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <!-- Styles -->
-  <link rel="stylesheet" href="./css/style.css?v=3" />
+  <link rel="stylesheet" href="./css/style.css?v=4" />
 
-  <!-- Core WebAR & Effects Libraries (Pinned exact versions, zero build step) -->
+  <!-- Core WebAR & Effects Libraries -->
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.4/dist/confetti.browser.min.js"></script>
@@ -28,15 +28,20 @@
   <section id="inapp-screen" class="hidden" aria-label="แจ้งเตือนเปิดใน Safari หรือ Chrome">
     <div class="inapp-arrow-guide">
       <span>แตะมุมขวาบนที่นี่</span>
-      <span class="inapp-arrow-icon">↗️</span>
+      <span class="inapp-arrow-icon">↗</span>
     </div>
 
     <div class="inapp-card">
-      <div class="inapp-icon">📷</div>
+      <div class="inapp-icon" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+          <circle cx="12" cy="13" r="4"></circle>
+        </svg>
+      </div>
       <h1 class="inapp-title">กรุณาเปิดใน Safari หรือ Chrome</h1>
       <p id="inapp-desc" class="inapp-desc">
-        เบราว์เซอร์ภายในแอปนี้ไม่สามารถเปิดกล้อง AR ได้เต็มประสิทธิภาพ
-        ทำตาม 2 ขั้นตอนด้านล่างเพื่อเปิดรับของขวัญปีใหม่ได้เลยครับ
+        เบราว์เซอร์ภายในแอปนี้ไม่สามารถเปิดกล้องได้เต็มรูปแบบ
+        กรุณาเปิดลิงก์นี้ในเบราว์เซอร์หลักเพื่อเปิดรับของขวัญครับ
       </p>
 
       <div id="inapp-steps" class="inapp-steps">
@@ -51,17 +56,18 @@
       </div>
 
       <button id="copy-link-btn" class="copy-link-btn" type="button">
-        📋 คัดลอกลิงก์ไปวางใน Safari / Chrome
+        คัดลอกลิงก์ไปวางใน Safari / Chrome
       </button>
       <div id="inapp-url-preview" class="inapp-url-preview"></div>
     </div>
   </section>
 
   <!-- ======================================================================
-       2. Studio / Fallback 3D Backdrop (Shown when camera is off)
+       2. Luxury Velvet-Emerald Studio Backdrop (Hidden when live camera is active)
        ====================================================================== -->
   <div id="studio-backdrop">
     <div class="bokeh-layer">
+      <div class="bokeh-dot"></div>
       <div class="bokeh-dot"></div>
       <div class="bokeh-dot"></div>
       <div class="bokeh-dot"></div>
@@ -71,12 +77,12 @@
   </div>
 
   <!-- ======================================================================
-       3. A-Frame 1.5.0 + MindAR 1.2.5 3D Scene (Pure Primitives + Canvas Textures)
+       3. A-Frame 1.5.0 + MindAR 1.2.5 3D Scene
        ====================================================================== -->
   <a-scene
     id="ar-scene"
     mindar-image="imageTargetSrc: ./assets/targets.mind; autoStart: false; uiLoading: no; uiError: no; uiScanning: no; filterMinCF: 0.0001; filterBeta: 0.001; warmupTolerance: 5; missTolerance: 5;"
-    renderer="colorManagement: true; exposure: 1.08; alpha: true; antialias: true;"
+    renderer="colorManagement: true; exposure: 1.04; alpha: true; antialias: true;"
     vr-mode-ui="enabled: false"
     xr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false"
@@ -85,111 +91,105 @@
     <!-- Camera -->
     <a-camera id="ar-camera" position="0 0 0" fov="60" look-controls="enabled: false"></a-camera>
 
-    <!-- Balanced Studio Lighting (rich skin tones + crisp metallic gold rim, zero overexposure) -->
+    <!-- Refined Champagne-Gold Studio Lighting -->
     <a-light type="ambient" color="#e8fffb" intensity="0.72"></a-light>
-    <a-light type="hemisphere" color="#fff9e2" ground-color="#044740" intensity="0.55"></a-light>
-    <a-light id="key-light" type="directional" color="#fffaf0" intensity="0.72" position="1.4 2.4 2.8"></a-light>
-    <a-light id="rim-light" type="point" color="#ffe07a" intensity="1.25" distance="8" position="-1.5 1.8 1.6"></a-light>
-    <a-light id="mint-fill" type="point" color="#00e0c0" intensity="0.65" distance="7" position="1.6 -0.4 1.8"></a-light>
+    <a-light type="hemisphere" color="#fff9e2" ground-color="#033b35" intensity="0.55"></a-light>
+    <a-light id="key-light" type="directional" color="#fffaf0" intensity="0.78" position="1.4 2.4 2.8"></a-light>
+    <a-light id="rim-light" type="point" color="#ffe082" intensity="1.35" distance="8" position="-1.5 1.8 1.6"></a-light>
+    <a-light id="mint-fill" type="point" color="#00d4b4" intensity="0.65" distance="7" position="1.6 -0.4 1.8"></a-light>
 
-    <!-- MindAR Image Target Anchor (Transform source only — supports Hybrid Smart Lock-On) -->
+    <!-- MindAR Image Target Anchor -->
     <a-entity id="ar-target" mindar-image-target="targetIndex: 0"></a-entity>
 
-    <!-- Unified 3D Gift Stage (Controlled by smart-stage-tracker for AR, Hybrid Float & Studio 3D) -->
+    <!-- Unified 3D Gift Stage -->
     <a-entity id="gift-stage" visible="false">
 
-      <!-- Golden Magical Aura Halo -->
+      <!-- Champagne-Gold Magical Aura Halo -->
       <a-entity id="aura-group">
         <a-plane
           id="aura-floor"
           position="0 0.01 0"
           rotation="-90 0 0"
-          width="1.38"
-          height="1.38"
-          material="transparent: true; opacity: 0.9; depthWrite: false; shader: flat;"
+          width="1.42"
+          height="1.42"
+          material="transparent: true; opacity: 0.92; depthWrite: false; shader: flat;"
         ></a-plane>
         <a-plane
           id="aura-back"
           position="0 0.45 -0.34"
-          width="1.32"
-          height="1.32"
+          width="1.38"
+          height="1.38"
           material="transparent: true; opacity: 0.72; depthWrite: false; shader: flat;"
         ></a-plane>
         <a-ring
           id="aura-ring"
           position="0 0.02 0"
           rotation="-90 0 0"
-          radius-inner="0.46"
-          radius-outer="0.52"
-          material="color: #ffe285; emissive: #f5c542; emissiveIntensity: 0.8; transparent: true; opacity: 0.75; side: double;"
+          radius-inner="0.48"
+          radius-outer="0.525"
+          material="color: #f6dc8d; emissive: #e5b84b; emissiveIntensity: 0.85; transparent: true; opacity: 0.78; side: double;"
         ></a-ring>
       </a-entity>
 
-      <!-- Gift Box Assembly (Wobbles in Phase 1, Opens in Phase 2) -->
+      <!-- Luxury Emerald & Champagne-Gold 3D Gift Box -->
       <a-entity id="gift-box-root">
-
-        <!-- Box Base (Emerald-Turquoise + Metallic Gold Ribbon) -->
+        <!-- Box Base -->
         <a-entity id="box-base" position="0 0.22 0">
           <a-box
             width="0.58"
             height="0.44"
             depth="0.58"
-            material="color: #007567; metalness: 0.24; roughness: 0.34;"
+            material="color: #00665a; metalness: 0.28; roughness: 0.30;"
           ></a-box>
-          <!-- Gold Ribbon Vertical Wraps -->
           <a-box
-            width="0.115"
+            width="0.11"
             height="0.446"
             depth="0.592"
-            material="color: #f5c542; metalness: 0.82; roughness: 0.22;"
+            material="color: #ecc565; metalness: 0.86; roughness: 0.20;"
           ></a-box>
           <a-box
             width="0.592"
             height="0.446"
-            depth="0.115"
-            material="color: #f5c542; metalness: 0.82; roughness: 0.22;"
+            depth="0.11"
+            material="color: #ecc565; metalness: 0.86; roughness: 0.20;"
           ></a-box>
-          <!-- Inner Golden Glow Lining -->
           <a-plane
             position="0 0.222 0"
             rotation="-90 0 0"
             width="0.52"
             height="0.52"
-            material="color: #ffe285; emissive: #f5c542; emissiveIntensity: 0.9; roughness: 0.2;"
+            material="color: #ffe8a3; emissive: #f0c050; emissiveIntensity: 0.92; roughness: 0.2;"
           ></a-plane>
-          <!-- Subtle Base Gold Trim -->
           <a-box
             position="0 -0.205 0"
-            width="0.60"
+            width="0.602"
             height="0.032"
-            depth="0.60"
-            material="color: #e3ad2c; metalness: 0.78; roughness: 0.24;"
+            depth="0.602"
+            material="color: #d9a432; metalness: 0.84; roughness: 0.22;"
           ></a-box>
         </a-entity>
 
-        <!-- Box Lid & 3D Gold Bow (Pops & flies open in Phase 2) -->
+        <!-- Box Lid & 3D Gold Bow -->
         <a-entity id="box-lid" position="0 0.475 0">
           <a-box
             width="0.635"
             height="0.115"
             depth="0.635"
-            material="color: #008c7a; metalness: 0.26; roughness: 0.3;"
+            material="color: #007d6e; metalness: 0.30; roughness: 0.28;"
           ></a-box>
-          <!-- Lid Ribbon Strips -->
           <a-box
-            width="0.12"
+            width="0.115"
             height="0.121"
             depth="0.646"
-            material="color: #ffd557; metalness: 0.84; roughness: 0.2;"
+            material="color: #f6d577; metalness: 0.88; roughness: 0.18;"
           ></a-box>
           <a-box
             width="0.646"
             height="0.121"
-            depth="0.12"
-            material="color: #ffd557; metalness: 0.84; roughness: 0.2;"
+            depth="0.115"
+            material="color: #f6d577; metalness: 0.88; roughness: 0.18;"
           ></a-box>
 
-          <!-- 3D Sculpted Gold Ribbon Bow (4 Torus Loops + Center Sphere + Tails) -->
           <a-entity id="box-bow" position="0 0.06 0">
             <a-torus
               position="0.095 0.065 0"
@@ -197,7 +197,7 @@
               radius="0.095"
               radius-tubular="0.022"
               segments-tubular="24"
-              material="color: #ffe07d; metalness: 0.86; roughness: 0.18;"
+              material="color: #fae094; metalness: 0.88; roughness: 0.16;"
             ></a-torus>
             <a-torus
               position="-0.095 0.065 0"
@@ -205,7 +205,7 @@
               radius="0.095"
               radius-tubular="0.022"
               segments-tubular="24"
-              material="color: #ffe07d; metalness: 0.86; roughness: 0.18;"
+              material="color: #fae094; metalness: 0.88; roughness: 0.16;"
             ></a-torus>
             <a-torus
               position="0 0.065 0.095"
@@ -213,7 +213,7 @@
               radius="0.095"
               radius-tubular="0.022"
               segments-tubular="24"
-              material="color: #f5c542; metalness: 0.86; roughness: 0.18;"
+              material="color: #ecc565; metalness: 0.88; roughness: 0.16;"
             ></a-torus>
             <a-torus
               position="0 0.065 -0.095"
@@ -221,22 +221,20 @@
               radius="0.095"
               radius-tubular="0.022"
               segments-tubular="24"
-              material="color: #f5c542; metalness: 0.86; roughness: 0.18;"
+              material="color: #ecc565; metalness: 0.88; roughness: 0.16;"
             ></a-torus>
-            <!-- Center Bow Knot -->
             <a-sphere
               position="0 0.055 0"
               radius="0.052"
-              material="color: #fff0a8; metalness: 0.88; roughness: 0.16;"
+              material="color: #fff2bd; metalness: 0.9; roughness: 0.14;"
             ></a-sphere>
-            <!-- Decorative Ribbon Tails -->
             <a-box
               position="0.11 0.015 0.11"
               rotation="8 45 -10"
               width="0.068"
               height="0.01"
               depth="0.22"
-              material="color: #f5c542; metalness: 0.82; roughness: 0.2;"
+              material="color: #ecc565; metalness: 0.85; roughness: 0.18;"
             ></a-box>
             <a-box
               position="-0.11 0.015 0.11"
@@ -244,50 +242,49 @@
               width="0.068"
               height="0.01"
               depth="0.22"
-              material="color: #f5c542; metalness: 0.82; roughness: 0.2;"
+              material="color: #ecc565; metalness: 0.85; roughness: 0.18;"
             ></a-box>
           </a-entity>
         </a-entity>
-
       </a-entity>
 
-      <!-- 3D Star / Firework Particle Burst Container (Populated dynamically in JS) -->
+      <!-- 3D Star / Sparkle Particle Burst Container -->
       <a-entity id="burst-particles" position="0 0.45 0"></a-entity>
 
-      <!-- Large 3D Rotatable Half-Body Portrait Standee (Rises BIG in Phase 3, 360° Swipe-Rotatable) -->
+      <!-- BIG Cinematic Wide 3D Luxury Frame (16:9.5 — Full Uncropped Santa + Lotus's 500 Card, 360° Rotatable) -->
       <a-entity id="gift-card-rig" position="0 0.35 0" scale="0.001 0.001 0.001" visible="false">
-        <!-- Luxury Metallic Gold 3D Core (solid edge thickness when spinning 360°) -->
+        <!-- Solid Champagne-Gold 3D Bevelled Core -->
         <a-box
-          width="1.04"
-          height="1.35"
+          width="1.27"
+          height="0.775"
           depth="0.036"
-          material="color: #f5c542; metalness: 0.88; roughness: 0.18;"
+          material="color: #ecc565; metalness: 0.9; roughness: 0.16;"
         ></a-box>
-        <!-- Front Face: High-DPI Half-Body Portrait holding Lotus's 500.- Card (true-to-photo natural tones) -->
+        <!-- Front Face: Full Uncropped High-DPI Santa Photo holding Lotus's 500 Card -->
         <a-plane
           id="card-front"
-          width="1.09"
-          height="1.41"
+          width="1.32"
+          height="0.825"
           position="0 0 0.021"
           material="color: #ffffff; shader: flat; transparent: true; alphaTest: 0.05;"
         ></a-plane>
-        <!-- Back Face: Luxury Gold-Emerald New Year 2027 Reverse with Cameo -->
+        <!-- Back Face: Luxury Champagne-Gold & Emerald New Year 2027 Reverse -->
         <a-plane
           id="card-back"
-          width="1.09"
-          height="1.41"
+          width="1.32"
+          height="0.825"
           position="0 0 -0.021"
           rotation="0 180 0"
           material="color: #ffffff; shader: flat; transparent: true; alphaTest: 0.05;"
         ></a-plane>
       </a-entity>
 
-      <!-- Floating 3D Thai Canvas Plaque (Shown only when anchored in physical AR mode, hidden in float/studio to avoid overlap) -->
+      <!-- Floating 3D Thai Canvas Plaque (Anchored physical card mode only) -->
       <a-plane
         id="thai-plaque"
-        position="0 1.88 0"
-        width="1.04"
-        height="0.255"
+        position="0 1.48 0"
+        width="1.12"
+        height="0.275"
         scale="0.001 0.001 0.001"
         visible="false"
         material="color: #ffffff; transparent: true; alphaTest: 0.02; side: double; shader: flat;"
@@ -297,58 +294,59 @@
   </a-scene>
 
   <!-- ======================================================================
-       4. Invisible Touch Stage (Tap box Phase 1 / Swipe-rotate card Phase 3-4)
+       4. Invisible Touch Stage (Tap box Phase 1 / 360° Swipe-rotate Phase 3-4)
        ====================================================================== -->
   <div id="touch-stage" class="hidden" aria-hidden="true"></div>
 
   <!-- ======================================================================
-       5. Landing / Permission Screen (Unlocks Web Audio API on Tap)
+       5. Ultra-Luxury Minimal Landing Screen (Unlocks Web Audio API on Tap)
        ====================================================================== -->
   <main id="landing-screen">
     <div class="landing-card">
-      <div class="year-badge">✨ สวัสดีปีใหม่ 2570 • NEW YEAR 2027 ✨</div>
-      <div class="gift-emblem" aria-hidden="true">🎁</div>
+      <div class="luxury-ornament top" aria-hidden="true"></div>
 
-      <h1 class="landing-title">กล่องของขวัญเซอร์ไพรส์ AR</h1>
-      <p class="landing-subtitle">
-        เตรียมพบกับรางวัลพิเศษจับฉลากปีใหม่ 2027<br />
-        เปิดกล้องแล้วส่องไปที่การ์ดในกล่องของขวัญได้เลย!
-      </p>
+      <div class="year-crest">HAPPY NEW YEAR 2027</div>
+      <div class="gold-divider" aria-hidden="true"><span></span></div>
 
-      <div id="demo-mode-chip" class="demo-chip hidden">
-        🧪 โหมดทดสอบ 3D Demo — ไม่ต้องใช้กล้อง
+      <div class="gift-emblem" aria-hidden="true">
+        <svg class="gift-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="goldRibbon" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFF5CC"/>
+              <stop offset="50%" stop-color="#F1C762"/>
+              <stop offset="100%" stop-color="#C69128"/>
+            </linearGradient>
+          </defs>
+          <rect x="11" y="27" width="42" height="27" rx="4" stroke="url(#goldRibbon)" stroke-width="2.2" fill="rgba(241, 199, 98, 0.08)"/>
+          <rect x="8" y="19" width="48" height="8" rx="3" stroke="url(#goldRibbon)" stroke-width="2.2" fill="rgba(241, 199, 98, 0.14)"/>
+          <line x1="32" y1="19" x2="32" y2="54" stroke="url(#goldRibbon)" stroke-width="2.4"/>
+          <path d="M32 19C26 19 18 15.5 19.5 11C21 7 28.5 11 32 19Z" stroke="url(#goldRibbon)" stroke-width="2.2" fill="rgba(255, 245, 204, 0.15)"/>
+          <path d="M32 19C38 19 46 15.5 44.5 11C43 7 35.5 11 32 19Z" stroke="url(#goldRibbon)" stroke-width="2.2" fill="rgba(255, 245, 204, 0.15)"/>
+          <circle cx="32" cy="19" r="2.6" fill="url(#goldRibbon)"/>
+        </svg>
       </div>
 
-      <div class="landing-steps">
-        <div class="landing-step">
-          <span class="step-num">1</span>
-          <span>แตะปุ่มด้านล่างเพื่อเปิดกล้องและเปิดเสียงเอฟเฟกต์</span>
-        </div>
-        <div class="landing-step">
-          <span class="step-num">2</span>
-          <span>ส่องกล้องไปที่ภาพปีใหม่บนการ์ดในกล่องของขวัญ</span>
-        </div>
-        <div class="landing-step">
-          <span class="step-num">3</span>
-          <span>แตะกล่อง 3D ที่ลอยขึ้นมาเพื่อเฉลยรางวัล!</span>
-        </div>
+      <h1 class="landing-title">ของขวัญปีใหม่ ๒๕๗๐</h1>
+      <p class="landing-monogram">SPECIAL EDITION</p>
+
+      <div id="demo-mode-chip" class="demo-chip hidden">
+        ตัวอย่างโหมด 3D
       </div>
 
       <button id="start-btn" class="cta-btn" type="button">
-        🎁 แตะเพื่อเปิดกล้องรับของขวัญ
+        แตะเพื่อเปิดกล้องรับของขวัญ
       </button>
 
-      <p class="landing-note">
-        ใช้งานได้ฟรีผ่าน Safari / Chrome ไม่ต้องลงแอป<br />
-        กรุณาเปิดเสียงมือถือเพื่อความตื่นเต้นเต็มอรรถรส 🔊
-      </p>
+      <p class="landing-note">เปิดเสียงมือถือเพื่อรับฟังดนตรีเฉลิมฉลอง</p>
+
+      <div class="luxury-ornament bottom" aria-hidden="true"></div>
     </div>
   </main>
 
   <!-- ======================================================================
-       6. AR Scanning UI Overlay
+       6. Scanning UI Overlay (Same familiar card-scanning flow, elevated luxury look)
        ====================================================================== -->
-  <section id="scanning-hud" class="hidden" aria-label="หน้าส่องการ์ด AR">
+  <section id="scanning-hud" class="hidden" aria-label="หน้าส่องการ์ดของขวัญ">
     <div class="scan-top-pill">
       ส่องกล้องไปที่ <span>การ์ดในกล่องของขวัญ</span>
     </div>
@@ -361,7 +359,7 @@
         <span class="scan-corner br"></span>
         <div class="scan-laser"></div>
       </div>
-      <div class="scan-sub-hint">เล็งภาพอาร์ตเวิร์กด้านบนของการ์ดให้อยู่ในกรอบ</div>
+      <div class="scan-sub-hint">เล็งภาพปีใหม่ด้านบนของการ์ดให้อยู่ในกรอบ</div>
     </div>
 
     <button id="fallback-btn" class="fallback-trigger-btn" type="button">
@@ -374,35 +372,35 @@
        ====================================================================== -->
   <div id="phase1-hud" class="hidden">
     <button id="tap-open-btn" class="tap-open-btn" type="button">
-      🎁 แตะที่กล่องเพื่อเปิด!
+      แตะที่กล่องเพื่อเปิดของขวัญ
     </button>
     <div class="auto-open-track">
       <div id="auto-open-fill" class="auto-open-fill"></div>
     </div>
-    <div class="phase1-sub">หรือรอสักครู่ กล่องจะเปิดอัตโนมัติ...</div>
   </div>
 
   <!-- ======================================================================
-       8. Phase 3 & 4 Reveal HUD (Top Prize Banner + Bottom Twist Hint)
+       8. Phase 3 & 4 Reveal HUD (Luxury Top Banner + Clean Bottom Controls)
        ====================================================================== -->
   <section id="reveal-hud" class="hidden" aria-label="เฉลยรางวัล">
     <div class="reveal-top-group">
       <div id="prize-banner" class="prize-banner">
+        <p class="prize-banner-eyebrow">HAPPY NEW YEAR 2027</p>
         <p class="prize-banner-title">
-          🎉 ยินดีด้วย! คุณได้รับ
+          ยินดีด้วย! คุณได้รับ
           <span class="prize-banner-highlight">บัตรของขวัญโลตัส มูลค่า 500 บาท</span>
         </p>
       </div>
       <div class="status-pills-row">
-        <span id="swipe-pill" class="micro-pill hidden">👆 ปัดนิ้วหมุนดูได้ 360°</span>
-        <span id="lock-pill" class="micro-pill lock-pill hidden">✨ ล็อกภาพกลางจออัตโนมัติ</span>
+        <span id="swipe-pill" class="micro-pill hidden">ปัดนิ้วหมุนดูได้ 360°</span>
+        <span id="lock-pill" class="micro-pill lock-pill hidden">ล็อกภาพกลางจออัตโนมัติ</span>
       </div>
     </div>
 
     <div class="reveal-bottom-group">
       <div id="action-bar" class="action-bar">
         <button id="replay-btn" class="action-btn primary" type="button">
-          ดูอีกรอบ 🔄
+          ดูอีกรอบ ↻
         </button>
         <button id="mute-btn" class="action-btn" type="button">
           ปิดเสียง 🔊
@@ -415,8 +413,8 @@
   <div id="toast-banner" role="status" aria-live="polite"></div>
 
   <!-- Application Scripts -->
-  <script src="./js/audio.js?v=3"></script>
-  <script src="./js/textures.js?v=3"></script>
-  <script src="./js/app.js?v=3"></script>
+  <script src="./js/audio.js?v=4"></script>
+  <script src="./js/textures.js?v=4"></script>
+  <script src="./js/app.js?v=4"></script>
 </body>
 </html>

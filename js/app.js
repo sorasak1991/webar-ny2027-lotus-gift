@@ -171,7 +171,7 @@
       : 'ปุ่ม <strong>•••</strong> หรือ <strong>⋮</strong> มุมขวาบน';
 
     dom.inappDesc.textContent =
-      `ตรวจพบการเปิดผ่านแอป ${info.app} ซึ่งไม่สามารถใช้งานกล้อง WebAR ได้เต็มรูปแบบ กรุณาเปิดลิงก์นี้ใน ${targetBrowser} เพื่อส่องรับของขวัญครับ`;
+      `ตรวจพบการเปิดผ่านแอป ${info.app} ซึ่งไม่สามารถเปิดกล้องได้เต็มรูปแบบ กรุณาเปิดลิงก์นี้ใน ${targetBrowser} เพื่อเปิดรับของขวัญครับ`;
 
     dom.inappSteps.innerHTML = `
       <div class="inapp-step-row">
@@ -195,10 +195,10 @@
     dom.copyLinkBtn.addEventListener('click', () => {
       const url = window.location.href;
       const done = () => {
-        dom.copyLinkBtn.textContent = '✅ คัดลอกลิงก์แล้ว! นำไปวางใน Safari / Chrome ได้เลย';
+        dom.copyLinkBtn.textContent = 'คัดลอกลิงก์แล้ว — นำไปวางใน Safari / Chrome ได้เลย';
         showToast('คัดลอกลิงก์เรียบร้อยแล้ว', 2600);
         setTimeout(() => {
-          dom.copyLinkBtn.textContent = '📋 คัดลอกลิงก์ไปวางใน Safari / Chrome';
+          dom.copyLinkBtn.textContent = 'คัดลอกลิงก์ไปวางใน Safari / Chrome';
         }, 3200);
       };
 
@@ -342,19 +342,18 @@
     const aspect = w / h;
     const isReveal = state.phase >= 3;
 
-    // Portrait phones (375x812, 414x896) vs Landscape / Desktop
-    // Shift down slightly in Phase 3+ so the BIG vertical half-body portrait fills the center majestically!
+    // Wide 16:10 luxury gold frame (1.32 x 0.825): fills ~86% of portrait phone width cleanly!
     if (aspect < 0.72) {
       return {
-        posY: isReveal ? -0.94 : -0.44,
+        posY: isReveal ? -0.66 : -0.42,
         posZ: isReveal ? -2.72 : -2.55,
-        scale: aspect < 0.5 ? (isReveal ? 0.96 : 0.88) : (isReveal ? 1.0 : 0.92)
+        scale: aspect < 0.5 ? (isReveal ? 0.94 : 0.88) : (isReveal ? 1.0 : 0.92)
       };
     }
     return {
-      posY: isReveal ? -0.98 : -0.48,
-      posZ: isReveal ? -2.78 : -2.42,
-      scale: isReveal ? 1.02 : 0.98
+      posY: isReveal ? -0.68 : -0.46,
+      posZ: isReveal ? -2.52 : -2.40,
+      scale: isReveal ? 1.06 : 0.98
     };
   }
 
@@ -543,35 +542,35 @@
           const riseT = Math.min(1, state.cardElapsed / 0.85);
           const riseEase = easeOutBack(riseT);
 
-          // Portrait rises cleanly ABOVE the open gift box (y=1.16) so bottom ribbon never clips the box!
-          const bob = Math.sin(state.cardElapsed * 2.0) * 0.025;
-          const cardY = 0.36 + (1.16 - 0.36) * Math.min(1.05, riseEase) + (riseT >= 1 ? bob : 0);
-          const cardS = Math.max(0.001, Math.min(1.05, riseEase));
+          // Wide luxury portrait rises cleanly ABOVE the open gift box (y=0.92) so bottom frame never clips the box!
+          const bob = Math.sin(state.cardElapsed * 1.9) * 0.024;
+          const cardY = 0.36 + (0.92 - 0.36) * Math.min(1.05, riseEase) + (riseT >= 1 ? bob : 0);
+          const cardS = Math.max(0.001, Math.min(1.04, riseEase));
 
           dom.giftCardRig.object3D.position.set(0, cardY, 0.06);
           dom.giftCardRig.object3D.scale.set(cardS, cardS, cardS);
 
           if (!state.dragging) {
-            // Smooth graceful 360° auto-spin (slightly slower when facing front so face shines longer!)
-            const frontBias = 0.24 + 0.26 * (1 - Math.max(0, Math.cos(state.cardRotY)));
+            // Smooth graceful 360° auto-spin (slows delicately when facing front so her smile & Lotus's 500 shine!)
+            const frontBias = 0.22 + 0.28 * (1 - Math.max(0, Math.cos(state.cardRotY)));
             state.cardRotY += (frontBias + state.cardVelY) * dt;
             state.cardVelY *= Math.exp(-3.8 * dt);
             state.cardRotX += state.cardVelX * dt;
             state.cardVelX *= Math.exp(-5.0 * dt);
             state.cardRotX += (0.03 - state.cardRotX) * (1 - Math.exp(-2.8 * dt));
           }
-          state.cardRotX = Math.max(-0.48, Math.min(0.48, state.cardRotX));
+          state.cardRotX = Math.max(-0.46, Math.min(0.46, state.cardRotX));
 
           dom.giftCardRig.object3D.rotation.set(state.cardRotX, state.cardRotY, 0);
 
-          // Show floating 3D Thai Canvas Plaque only when anchored in physical AR mode so it never overlaps the HTML top banner
+          // Show floating 3D Thai Canvas Plaque only when anchored in physical card mode
           const showPlaque = state.stageAttach === 'ar';
           dom.thaiPlaque.setAttribute('visible', showPlaque ? 'true' : 'false');
           if (showPlaque) {
             const plaqueT = Math.min(1, Math.max(0, (state.cardElapsed - 0.22) / 0.65));
             const plaqueScale = Math.max(0.001, easeOutBack(plaqueT));
             dom.thaiPlaque.object3D.scale.set(plaqueScale, plaqueScale, plaqueScale);
-            dom.thaiPlaque.object3D.position.set(0, 1.92 + Math.sin(state.cardElapsed * 2.0 + 0.8) * 0.018, 0.03);
+            dom.thaiPlaque.object3D.position.set(0, 1.54 + Math.sin(state.cardElapsed * 1.9 + 0.8) * 0.018, 0.03);
           }
         }
       }
@@ -680,6 +679,8 @@
     }
 
     dom.giftStage.setAttribute('visible', 'true');
+    // Start or keep continuous luxury festive music gently playing
+    audio.startBGM(0.42);
     audio.playBoxAppear();
   }
 
@@ -839,7 +840,7 @@
 
   async function startARCameraMode() {
     dom.startBtn.disabled = true;
-    dom.startBtn.textContent = '⏳ กำลังเตรียมกล้อง AR...';
+    dom.startBtn.textContent = 'กำลังเตรียมกล้อง...';
 
     await initTextures();
 
@@ -847,8 +848,8 @@
     const hasCameraApi = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     if (!hasCameraApi) {
       dom.startBtn.disabled = false;
-      dom.startBtn.textContent = '🎁 แตะเพื่อเปิดกล้องรับของขวัญ';
-      await enterStudioFallbackMode('อุปกรณ์หรือลิงก์นี้เปิดกล้องไม่ได้ — เข้าสู่โหมด 3D สำรองให้แล้วครับ');
+      dom.startBtn.textContent = 'แตะเพื่อเปิดกล้องรับของขวัญ';
+      await enterStudioFallbackMode('เปิดกล้องไม่ได้ — เปิดโหมดรับของขวัญสำรองให้แล้วครับ');
       return;
     }
 
@@ -856,16 +857,16 @@
     const hasTargetFile = await checkTargetsMindAvailable();
     if (!hasTargetFile) {
       dom.startBtn.disabled = false;
-      dom.startBtn.textContent = '🎁 แตะเพื่อเปิดกล้องรับของขวัญ';
-      await enterStudioFallbackMode('ยังไม่พบไฟล์ assets/targets.mind — เปิดโหมด 3D สำรองให้ชมตัวอย่างครับ');
+      dom.startBtn.textContent = 'แตะเพื่อเปิดกล้องรับของขวัญ';
+      await enterStudioFallbackMode('เปิดโหมดรับของขวัญสำรองให้แล้วครับ');
       return;
     }
 
     const arSystem = dom.scene.systems && dom.scene.systems['mindar-image-system'];
     if (!arSystem) {
       dom.startBtn.disabled = false;
-      dom.startBtn.textContent = '🎁 แตะเพื่อเปิดกล้องรับของขวัญ';
-      await enterStudioFallbackMode('ระบบ AR กำลังโหลดไม่ทัน — สลับเข้าโหมด 3D สำรองให้แล้วครับ');
+      dom.startBtn.textContent = 'แตะเพื่อเปิดกล้องรับของขวัญ';
+      await enterStudioFallbackMode('เปิดโหมดรับของขวัญสำรองให้แล้วครับ');
       return;
     }
 
@@ -879,10 +880,10 @@
       await arSystem.start();
     } catch (_) {
       state.arStarted = false;
-      await enterStudioFallbackMode('ไม่สามารถเปิดกล้องได้ — สลับเข้าโหมด 3D สำรองให้แล้วครับ');
+      await enterStudioFallbackMode('ไม่สามารถเปิดกล้องได้ — เปิดโหมดรับของขวัญสำรองให้แล้วครับ');
     } finally {
       dom.startBtn.disabled = false;
-      dom.startBtn.textContent = '🎁 แตะเพื่อเปิดกล้องรับของขวัญ';
+      dom.startBtn.textContent = 'แตะเพื่อเปิดกล้องรับของขวัญ';
     }
   }
 
@@ -954,10 +955,11 @@
   }
 
   function attachUIEvents() {
-    // Landing CTA (Always unlocks Web Audio API first!)
+    // Landing CTA (Always unlocks Web Audio API and begins continuous luxury festive music!)
     dom.startBtn.addEventListener('click', () => {
       audio.unlock();
       audio.playButtonClick();
+      audio.startBGM(0.42);
 
       if (isDemoQuery) {
         enterStudioFallbackMode();
@@ -1011,7 +1013,7 @@
 
     if (isDemoQuery) {
       dom.demoModeChip.classList.remove('hidden');
-      dom.startBtn.textContent = '🎁 แตะเพื่อเริ่มเปิดของขวัญ (Demo 3D)';
+      dom.startBtn.textContent = 'แตะเพื่อเปิดของขวัญ';
     }
 
     updateMuteButtonUI();

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Card Studio — สร้างการ์ด A6 & ภาพ AR Target ปีใหม่ 2027</title>
+  <title>Card Studio — สร้างการ์ดของขวัญปีใหม่ 2027 (A6)</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -533,9 +533,9 @@
 <body>
   <div class="studio-shell">
     <header class="studio-header no-print">
-      <div class="studio-badge">🎨 CARD STUDIO • A6 POSTCARD & AR TARGET</div>
+      <div class="studio-badge">CARD STUDIO • A6 POSTCARD 2027</div>
       <h1>เครื่องมือสร้างการ์ดของขวัญปีใหม่ 2027</h1>
-      <p>แยกโซนภาพ AR Target ด้านบน 70% และโซน QR Code ด้านล่าง 30% — Compile ครั้งเดียว เปลี่ยน URL ได้ตลอด!</p>
+      <p>แยกโซนภาพด้านบน 70% และโซน QR Code ด้านล่าง 30% — ปริ้นต์ขนาด A6 พร้อมเส้นประตัดกระดาษ</p>
     </header>
 
     <div class="studio-grid">
@@ -590,7 +590,7 @@
       <section class="preview-panel">
         <div class="preview-meta no-print">
           <span class="meta-tag">ขนาดจริง: <strong>A6 (10.5 × 14.8 ซม.)</strong></span>
-          <span class="meta-tag">AR Target โซนบน: <strong>High-Contrast 1240×1224px</strong></span>
+          <span class="meta-tag">ความละเอียดภาพโซนบน: <strong>1240×1224px</strong></span>
         </div>
 
         <div class="print-sheet">
@@ -598,15 +598,15 @@
           <div class="card-cut-wrapper">
             <article class="a6-card">
               <div class="card-target-zone">
-                <canvas id="target-canvas" width="1240" height="1224" aria-label="ภาพ AR Target ปีใหม่ 2027"></canvas>
-                <span class="target-zone-badge">AR Target Zone (70%)</span>
+                <canvas id="target-canvas" width="1240" height="1224" aria-label="ภาพการ์ดของขวัญปีใหม่ 2027"></canvas>
+                <span class="target-zone-badge">โซนภาพสำหรับส่องกล้อง (70%)</span>
               </div>
               <div class="card-qr-zone">
                 <div class="qr-box">
                   <div id="qrcode-primary"></div>
                 </div>
                 <div class="qr-instructions">
-                  <h2 class="qr-title">🎁 สแกนเปิดของขวัญปีใหม่ AR</h2>
+                  <h2 class="qr-title">🎁 สแกนเปิดของขวัญปีใหม่ 2027</h2>
                   <ul class="qr-steps">
                     <li><strong>1.</strong> สแกน QR ด้วยกล้องมือถือ (Safari / Chrome)</li>
                     <li><strong>2.</strong> แตะปุ่ม "เปิดกล้องรับของขวัญ"</li>
@@ -622,14 +622,14 @@
           <div id="second-card-slot" class="card-cut-wrapper second-card-slot">
             <article class="a6-card">
               <div class="card-target-zone">
-                <img id="target-mirror-img" alt="ภาพ AR Target ปีใหม่ 2027 (ใบที่ 2)" />
+                <img id="target-mirror-img" alt="ภาพการ์ดของขวัญปีใหม่ 2027 (ใบที่ 2)" />
               </div>
               <div class="card-qr-zone">
                 <div class="qr-box">
                   <div id="qrcode-secondary"></div>
                 </div>
                 <div class="qr-instructions">
-                  <h2 class="qr-title">🎁 สแกนเปิดของขวัญปีใหม่ AR</h2>
+                  <h2 class="qr-title">🎁 สแกนเปิดของขวัญปีใหม่ 2027</h2>
                   <ul class="qr-steps">
                     <li><strong>1.</strong> สแกน QR ด้วยกล้องมือถือ (Safari / Chrome)</li>
                     <li><strong>2.</strong> แตะปุ่ม "เปิดกล้องรับของขวัญ"</li>
@@ -982,7 +982,7 @@
           drawStar(ctx, sx, sy, pts, r1, r2, col, '#022421');
         });
 
-        // 8. Bottom Target Prompt Ribbon ("ส่องกล้อง AR ตรงนี้เพื่อเปิดรางวัล")
+        // 8. Bottom Target Prompt Ribbon (No "AR" text on printable card)
         ctx.save();
         roundRect(ctx, 308, h - 184, 624, 86, 43);
         ctx.fillStyle = '#fff9e6';
@@ -995,7 +995,7 @@
         ctx.font = '800 30px "Prompt", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('✨ ส่องกล้อง AR ภาพนี้เพื่อเปิดรางวัล ✨', w / 2, h - 140);
+        ctx.fillText('✨ ส่องกล้องที่ภาพนี้ เพื่อเปิดของขวัญ ✨', w / 2, h - 140);
         ctx.restore();
 
         // Sync mirror copy for 2-up print option
