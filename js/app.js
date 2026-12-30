@@ -346,14 +346,14 @@
     // Shift down slightly in Phase 3+ so the BIG vertical half-body portrait fills the center majestically!
     if (aspect < 0.72) {
       return {
-        posY: isReveal ? -0.84 : -0.44,
-        posZ: isReveal ? -2.62 : -2.55,
+        posY: isReveal ? -0.94 : -0.44,
+        posZ: isReveal ? -2.72 : -2.55,
         scale: aspect < 0.5 ? (isReveal ? 0.96 : 0.88) : (isReveal ? 1.0 : 0.92)
       };
     }
     return {
-      posY: isReveal ? -0.86 : -0.48,
-      posZ: isReveal ? -2.65 : -2.42,
+      posY: isReveal ? -0.98 : -0.48,
+      posZ: isReveal ? -2.78 : -2.42,
       scale: isReveal ? 1.02 : 0.98
     };
   }
@@ -543,9 +543,9 @@
           const riseT = Math.min(1, state.cardElapsed / 0.85);
           const riseEase = easeOutBack(riseT);
 
-          // Portrait rises from box interior (y=0.34) up to BIG prominent hero height (y=1.02) + gentle bob
-          const bob = Math.sin(state.cardElapsed * 2.0) * 0.028;
-          const cardY = 0.34 + (1.02 - 0.34) * Math.min(1.06, riseEase) + (riseT >= 1 ? bob : 0);
+          // Portrait rises cleanly ABOVE the open gift box (y=1.16) so bottom ribbon never clips the box!
+          const bob = Math.sin(state.cardElapsed * 2.0) * 0.025;
+          const cardY = 0.36 + (1.16 - 0.36) * Math.min(1.05, riseEase) + (riseT >= 1 ? bob : 0);
           const cardS = Math.max(0.001, Math.min(1.05, riseEase));
 
           dom.giftCardRig.object3D.position.set(0, cardY, 0.06);
@@ -718,7 +718,7 @@
     state.cardElapsed = 0;
 
     dom.giftCardRig.setAttribute('visible', 'true');
-    dom.thaiPlaque.setAttribute('visible', 'true');
+    dom.thaiPlaque.setAttribute('visible', state.stageAttach === 'ar' ? 'true' : 'false');
     dom.revealHud.classList.remove('hidden');
 
     // Slight frame delay so CSS transitions animate cleanly
