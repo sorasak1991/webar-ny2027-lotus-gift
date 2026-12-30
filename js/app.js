@@ -1001,10 +1001,35 @@
     setupTouchControls();
   }
 
+  function applyUserConfig() {
+    const cfg = window.GIFT_CONFIG;
+    if (!cfg) return;
+    const setText = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && typeof val === 'string') el.textContent = val;
+    };
+    setText('landing-crest', cfg.landingCrest);
+    setText('landing-title', cfg.landingTitle);
+    setText('landing-sub', cfg.landingSub);
+    if (!isDemoQuery && cfg.startButtonText) {
+      dom.startBtn.textContent = cfg.startButtonText;
+    }
+    setText('banner-eyebrow', cfg.bannerEyebrow);
+    setText('banner-lead', cfg.bannerLead);
+    setText('banner-prize', cfg.bannerPrize);
+    setText('scan-prompt-prefix', cfg.scanPromptPrefix);
+    setText('scan-prompt-highlight', cfg.scanPromptHighlight);
+    if (cfg.fallbackButtonText) {
+      dom.fallbackBtn.textContent = cfg.fallbackButtonText;
+    }
+  }
+
   /* ========================================================================
      Bootstrap
      ======================================================================== */
   function bootstrap() {
+    applyUserConfig();
+
     const inAppInfo = detectInAppBrowser();
     if (inAppInfo.detected) {
       setupInAppBlockingScreen(inAppInfo);

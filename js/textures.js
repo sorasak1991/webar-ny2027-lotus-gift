@@ -7,7 +7,15 @@
 (function (global) {
   'use strict';
 
-  const PORTRAIT_URL = './assets/gift-giver-portrait.jpg?v=4';
+  function getConfig() {
+    return global.GIFT_CONFIG || {};
+  }
+
+  function getPortraitUrl() {
+    const base = getConfig().photoPath || './assets/gift-giver-portrait.jpg';
+    const sep = base.includes('?') ? '&' : '?';
+    return `${base}${sep}t=${Date.now()}`;
+  }
 
   function roundRectPath(ctx, x, y, w, h, r) {
     const radius = Math.min(r, w / 2, h / 2);
@@ -209,12 +217,14 @@
     ctx.fill();
 
     if (portraitImg) {
+      const cfg = getConfig();
+      const alignX = typeof cfg.backCameoAlignX === 'number' ? cfg.backCameoAlignX : 0.62;
+      const alignY = typeof cfg.backCameoAlignY === 'number' ? cfg.backCameoAlignY : 0.32;
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.clip();
-      // Bias slightly right (alignX = 0.62) so her smiling Santa face centers in the circle
-      drawImageCover(ctx, portraitImg, cx - radius, cy - radius, radius * 2, radius * 2, 0.62, 0.32);
+      drawImageCover(ctx, portraitImg, cx - radius, cy - radius, radius * 2, radius * 2, alignX, alignY);
       ctx.restore();
     }
 
@@ -224,27 +234,28 @@
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Right side luxury typography block
+    // Right side luxury typography block (reads from config.js)
+    const cfg = getConfig();
     const rx = 870;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
     ctx.fillStyle = '#f2cf78';
     ctx.font = '700 28px "Cormorant Garamond", Georgia, serif';
-    ctx.fillText('H A P P Y   N E W   Y E A R   2 0 2 7', rx, 195);
+    ctx.fillText(cfg.backTopEnglish || 'H A P P Y   N E W   Y E A R   2 0 2 7', rx, 195);
 
     const headlineGrad = ctx.createLinearGradient(0, 245, 0, 345);
     headlineGrad.addColorStop(0, '#fff9e2');
     headlineGrad.addColorStop(1, '#ecc565');
     ctx.fillStyle = headlineGrad;
     ctx.font = '800 66px "Prompt", sans-serif';
-    ctx.fillText('ยินดีด้วย!', rx, 290);
+    ctx.fillText(cfg.backHeadline || 'ยินดีด้วย!', rx, 290);
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '600 40px "Prompt", sans-serif';
-    ctx.fillText('สวัสดีปีใหม่ ๒๕๗๐', rx, 375);
+    ctx.fillText(cfg.backYearThai || 'สวัสดีปีใหม่ ๒๕๗๐', rx, 375);
 
-    // Champagne-gold Lotus's 500.- badge
+    // Champagne-gold prize badge
     roundRectPath(ctx, 598, 444, 544, 178, 30);
     const pillGrad = ctx.createLinearGradient(598, 444, 1142, 622);
     pillGrad.addColorStop(0, 'rgba(0, 172, 148, 0.28)');
@@ -257,11 +268,11 @@
 
     ctx.fillStyle = '#a8fff0';
     ctx.font = '500 32px "Prompt", sans-serif';
-    ctx.fillText("บัตรของขวัญโลตัส (Lotus's)", rx, 502);
+    ctx.fillText(cfg.backPrizeName || "บัตรของขวัญโลตัส (Lotus's)", rx, 502);
 
     ctx.fillStyle = '#fff1be';
     ctx.font = '800 58px "Prompt", sans-serif';
-    ctx.fillText('มูลค่า 500.- บาท', rx, 568);
+    ctx.fillText(cfg.backPrizeAmount || 'มูลค่า 500.- บาท', rx, 568);
 
     drawFourPointStar(ctx, 646, 290, 18, 6, '#f6dc8d', 0.9);
     drawFourPointStar(ctx, 1094, 290, 18, 6, '#f6dc8d', 0.9);
@@ -314,6 +325,7 @@
     drawFourPointStar(ctx, 84, h / 2, 20, 6, '#f6dc8d', 0.95);
     drawFourPointStar(ctx, w - 84, h / 2, 20, 6, '#f6dc8d', 0.95);
 
+    const cfg = getConfig();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const titleGrad = ctx.createLinearGradient(0, 56, 0, 128);
@@ -321,11 +333,11 @@
     titleGrad.addColorStop(1, '#ecc565');
     ctx.fillStyle = titleGrad;
     ctx.font = '700 48px "Prompt", sans-serif';
-    ctx.fillText('ยินดีด้วย! สวัสดีปีใหม่ ๒๕๗๐', w / 2, 95);
+    ctx.fillText(`${cfg.backHeadline || 'ยินดีด้วย!'} ${cfg.backYearThai || 'สวัสดีปีใหม่ ๒๕๗๐'}`, w / 2, 95);
 
     ctx.fillStyle = '#a4fff0';
     ctx.font = '500 34px "Prompt", sans-serif';
-    ctx.fillText('บัตรของขวัญโลตัส มูลค่า 500 บาท', w / 2, 166);
+    ctx.fillText(cfg.bannerPrize || 'บัตรของขวัญโลตัส มูลค่า 500 บาท', w / 2, 166);
 
     return canvas;
   }
@@ -412,7 +424,7 @@
   async function createAll() {
     const [, portraitImg] = await Promise.all([
       waitForThaiFonts(),
-      loadImageSafe(PORTRAIT_URL)
+      loadImageSafe(getPortraitUrl())
     ]);
 
     return {
