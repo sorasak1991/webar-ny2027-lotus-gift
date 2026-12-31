@@ -79,8 +79,19 @@ a-scene canvas {
 }
 
 /* ==========================================================================
-   Luxury Velvet-Emerald & Champagne Bokeh Backdrop
+   Live Camera Passthrough (Card-free Preview) & Velvet-Emerald Studio Fallback
    ========================================================================== */
+#demo-camera-video {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
+  background: #010e0c;
+}
+
 #studio-backdrop {
   position: fixed;
   inset: 0;

@@ -28,7 +28,8 @@
 
   // Query parameters
   const params = new URLSearchParams(window.location.search);
-  const isDemoQuery = params.get('demo') === 'true' || params.get('demo') === '1';
+  const isStudioOnlyQuery = params.get('demo') === 'studio';
+  const isDemoQuery = params.get('demo') === 'true' || params.get('demo') === '1' || isStudioOnlyQuery;
   const forceInAppPreview = params.get('previewInApp'); // 'line' | 'fb'
   const styleQuery = params.get('style'); // optional test override: 'popout' | 'classic'
 
@@ -55,6 +56,8 @@
     texturesReady: false,
     usePopoutLayers: false,
     arStarted: false,
+    demoCameraStream: null,
+    demoCameraActive: false,
 
     // Magic Key Portal flash state
     portalActive: false,
@@ -136,6 +139,7 @@
     inappUrlPreview: document.getElementById('inapp-url-preview'),
     copyLinkBtn: document.getElementById('copy-link-btn'),
 
+    demoCameraVideo: document.getElementById('demo-camera-video'),
     studioBackdrop: document.getElementById('studio-backdrop'),
     landingScreen: document.getElementById('landing-screen'),
     demoModeChip: document.getElementById('demo-mode-chip'),
@@ -1455,7 +1459,7 @@
   }
 
   function updateLockPillVisibility() {
-    if (state.mode === 'camera' && state.stageAttach === 'camera-float' && state.phase >= 2) {
+    if (state.mode === 'camera' && !state.demoCameraActive && state.stageAttach === 'camera-float' && state.phase >= 2) {
       dom.lockPill.classList.remove('hidden');
     } else {
       dom.lockPill.classList.add('hidden');
@@ -1726,7 +1730,13 @@
       const ctx = canvas.getContext('2d');
 
       // 1. Draw live camera <video> (cover-cropped 1:1 with viewport) OR velvet emerald studio backdrop
-      const videoEl = state.mode === 'camera' ? document.querySelector('video') : null;
+      let videoEl = null;
+      if (state.demoCameraActive && dom.demoCameraVideo) {
+        videoEl = dom.demoCameraVideo;
+      } else if (state.mode === 'camera') {
+        const videos = Array.from(document.querySelectorAll('video'));
+        videoEl = videos.find((v) => v !== dom.demoCameraVideo && v.readyState >= 2 && v.videoWidth > 0) || null;
+      }
       if (videoEl && videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
         const vidAspect = videoEl.videoWidth / videoEl.videoHeight;
         const viewAspect = outW / outH;
@@ -1864,15 +1874,84 @@
     state.arStarted = false;
   }
 
-  async function enterStudioFallbackMode(reasonToast) {
+  function stopDemoLiveCamera() {
+    if (state.demoCameraStream) {
+      try {
+        state.demoCameraStream.getTracks().forEach((t) => t.stop());
+      } catch (_) {
+        // Ignore track stop errors
+      }
+      state.demoCameraStream = null;
+    }
+    if (dom.demoCameraVideo) {
+      dom.demoCameraVideo.srcObject = null;
+      dom.demoCameraVideo.classList.add('hidden');
+    }
+    state.demoCameraActive = false;
+  }
+
+  async function startDemoLiveCamera() {
+    if (!dom.demoCameraVideo || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return false;
+    }
+    if (state.demoCameraActive && state.demoCameraStream) {
+      dom.demoCameraVideo.classList.remove('hidden');
+      dom.studioBackdrop.classList.add('hidden');
+      return true;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false
+      });
+      state.demoCameraStream = stream;
+      state.demoCameraActive = true;
+      dom.demoCameraVideo.setAttribute('playsinline', '');
+      dom.demoCameraVideo.muted = true;
+      dom.demoCameraVideo.srcObject = stream;
+      dom.demoCameraVideo.classList.remove('hidden');
+      dom.studioBackdrop.classList.add('hidden');
+      try {
+        await dom.demoCameraVideo.play();
+      } catch (_) {
+        // Autoplay may already be playing
+      }
+      return true;
+    } catch (_) {
+      stopDemoLiveCamera();
+      return false;
+    }
+  }
+
+  async function enterStudioFallbackMode(reasonToast, options = {}) {
     stopCameraTrackerIfRunning();
-    state.mode = 'studio';
-    state.stageAttach = 'studio';
-    state.freeMode = true;
+    const preferLiveCamera = Boolean(options && options.preferLiveCamera);
+
+    let liveCamStarted = false;
+    if (preferLiveCamera) {
+      dom.startBtn.disabled = true;
+      dom.startBtn.textContent = 'กำลังเตรียมกล้อง...';
+      liveCamStarted = await startDemoLiveCamera();
+      dom.startBtn.disabled = false;
+      dom.startBtn.textContent = isStudioOnlyQuery ? 'แตะเพื่อเปิดของขวัญ' : 'แตะเพื่อเปิดกล้องดูของขวัญ';
+    } else {
+      stopDemoLiveCamera();
+    }
 
     dom.landingScreen.classList.add('hidden');
     dom.scanningHud.classList.add('hidden');
-    dom.studioBackdrop.classList.remove('hidden');
+
+    if (liveCamStarted) {
+      state.mode = 'camera';
+      state.stageAttach = 'camera-float';
+      state.freeMode = true;
+      dom.studioBackdrop.classList.add('hidden');
+    } else {
+      state.mode = 'studio';
+      state.stageAttach = 'studio';
+      state.freeMode = true;
+      dom.studioBackdrop.classList.remove('hidden');
+    }
 
     if (reasonToast) {
       showToast(reasonToast, 3600);
@@ -1883,6 +1962,7 @@
   }
 
   async function startLiveCameraMode() {
+    stopDemoLiveCamera();
     dom.startBtn.disabled = true;
     dom.startBtn.textContent = 'กำลังเตรียมกล้อง...';
 
@@ -2014,7 +2094,7 @@
       requestMotionPermissionsIfSupported();
 
       if (isDemoQuery) {
-        enterStudioFallbackMode();
+        enterStudioFallbackMode(undefined, { preferLiveCamera: !isStudioOnlyQuery });
       } else {
         startLiveCameraMode();
       }
@@ -2023,7 +2103,12 @@
     dom.fallbackBtn.addEventListener('click', () => {
       audio.unlock();
       audio.playButtonClick();
-      enterStudioFallbackMode();
+      if (state.mode === 'camera' && state.arStarted) {
+        // Keep the live MindAR camera passthrough running behind the 3D gift!
+        startPhase1(false);
+      } else {
+        enterStudioFallbackMode(undefined, { preferLiveCamera: true });
+      }
     });
 
     dom.tapOpenBtn.addEventListener('click', () => {
@@ -2189,8 +2274,12 @@
 
     if (isDemoQuery) {
       dom.demoModeChip.classList.remove('hidden');
-      dom.startBtn.textContent = 'แตะเพื่อเปิดของขวัญ';
+      dom.startBtn.textContent = isStudioOnlyQuery
+        ? 'แตะเพื่อเปิดของขวัญ'
+        : 'แตะเพื่อเปิดกล้องดูของขวัญ';
     }
+
+    window.addEventListener('pagehide', stopDemoLiveCamera);
 
     updateMuteButtonUI();
     attachSceneEvents();

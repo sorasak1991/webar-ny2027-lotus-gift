@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <!-- Styles -->
-  <link rel="stylesheet" href="./css/style.css?v=8" />
+  <link rel="stylesheet" href="./css/style.css?v=9" />
 
   <!-- Core 3D Scene, Image Tracking & Confetti Libraries -->
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
@@ -64,8 +64,9 @@
   </section>
 
   <!-- ======================================================================
-       2. Luxury Velvet-Emerald Studio Backdrop (Hidden when live camera is active)
+       2. Live Camera Passthrough (Demo Mode) & Velvet-Emerald Studio Fallback
        ====================================================================== -->
+  <video id="demo-camera-video" class="hidden" playsinline autoplay muted></video>
   <div id="studio-backdrop">
     <div class="bokeh-layer">
       <div class="bokeh-dot"></div>
@@ -550,10 +551,10 @@
   <div id="toast-banner" role="status" aria-live="polite"></div>
 
   <!-- Editable Config (Edit this single file on GitHub from mobile to change photo/text/mode!) -->
-  <script src="./config.js?v=8"></script>
+  <script src="./config.js?v=9"></script>
   <!-- Application Scripts -->
-  <script src="./js/audio.js?v=8"></script>
-  <script src="./js/textures.js?v=8"></script>
-  <script src="./js/app.js?v=8"></script>
+  <script src="./js/audio.js?v=9"></script>
+  <script src="./js/textures.js?v=9"></script>
+  <script src="./js/app.js?v=9"></script>
 </body>
 </html>
