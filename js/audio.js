@@ -26,8 +26,30 @@
       this.bgmStep = 0;
       this.bgmNextTime = 0;
       this.bgmTargetGain = 0.55;
+      this.beatListeners = [];
 
       this._bindVisibilityHandler();
+    }
+
+    onBeat(fn) {
+      if (typeof fn === 'function') {
+        this.beatListeners.push(fn);
+      }
+    }
+
+    _scheduleBeatNotify(atAudioTime, info) {
+      if (!this.ctx || !this.beatListeners.length) return;
+      const delayMs = Math.max(0, Math.round((atAudioTime - this.ctx.currentTime) * 1000));
+      setTimeout(() => {
+        if (!this.bgmActive) return;
+        this.beatListeners.forEach((fn) => {
+          try {
+            fn(info);
+          } catch (_) {
+            // Safe guard
+          }
+        });
+      }, delayMs);
     }
 
     _bindVisibilityHandler() {
@@ -447,6 +469,14 @@
             this._sleighShimmer(t, 0.022, this.bgmBus);
           }
 
+          // Notify visual scene on every beat for audio-reactive shimmer & aura pulse
+          this._scheduleBeatNotify(t, {
+            step,
+            bar,
+            beatInBar,
+            isDownbeat: beatInBar === 0
+          });
+
           this.bgmNextTime += beatSec;
           this.bgmStep += 1;
         }
@@ -476,6 +506,28 @@
       this._voice(1567.98, t + 0.035, 0.22, { type: 'sine', gain: 0.08, attack: 0.005 });
     }
 
+    playPortalUnlock() {
+      this.vibrate([30, 25, 45]);
+      const ctx = this._ensureContext();
+      if (!ctx || this.muted) return;
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+
+      const t = ctx.currentTime;
+      // Magical ascending shimmer sweep
+      this._voice(392.0, t, 0.42, { type: 'sine', gain: 0.12, attack: 0.04, endFreq: 783.99, wet: 0.7 });
+      const notes = [659.25, 783.99, 987.77, 1318.51, 1567.98, 1975.53];
+      notes.forEach((f, idx) => {
+        this._voice(f, t + 0.05 + idx * 0.05, 0.75, {
+          type: 'sine',
+          gain: 0.11,
+          attack: 0.008,
+          overtone: 0.35
+        });
+      });
+      this._sleighShimmer(t + 0.14, 0.055);
+      this._sleighShimmer(t + 0.34, 0.042);
+    }
+
     playBoxAppear() {
       this.vibrate([25]);
       const ctx = this._ensureContext();
@@ -495,6 +547,20 @@
       this._sleighShimmer(t + 0.18, 0.045);
     }
 
+    playBoxCharge(level = 1) {
+      this.vibrate(level >= 2 ? [25, 20, 35] : [22]);
+      const ctx = this._ensureContext();
+      if (!ctx || this.muted) return;
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+
+      const t = ctx.currentTime;
+      const roots = [587.33, 698.46, 880.0];
+      const base = roots[Math.min(roots.length - 1, Math.max(0, level - 1))];
+      this._voice(base, t, 0.28, { type: 'triangle', gain: 0.13, attack: 0.006, endFreq: base * 1.12, overtone: 0.3 });
+      this._voice(base * 1.5, t + 0.05, 0.34, { type: 'sine', gain: 0.11, attack: 0.008, overtone: 0.3 });
+      this._sleighShimmer(t + 0.03, 0.045);
+    }
+
     playWobbleTick(step = 0) {
       this.vibrate(16);
       const ctx = this._ensureContext();
@@ -505,6 +571,59 @@
       const base = step % 2 === 0 ? 783.99 : 880.0;
       this._voice(base, t, 0.14, { type: 'triangle', gain: 0.075, attack: 0.004, endFreq: base * 1.08 });
       this._sleighShimmer(t + 0.01, 0.03);
+    }
+
+    playMysteryPeel() {
+      this.vibrate([30, 25, 70]);
+      const ctx = this._ensureContext();
+      if (!ctx || this.muted) return;
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+
+      const t = ctx.currentTime;
+      // Golden shimmer sweep + bright sparkling reveal chord!
+      this._noisePop(t, 0.16, { gain: 0.14, filterFreq: 3800, q: 1.4 });
+      const sparkleNotes = [783.99, 987.77, 1174.66, 1567.98, 2093.0];
+      sparkleNotes.forEach((f, idx) => {
+        this._voice(f, t + idx * 0.045, 0.9, {
+          type: 'sine',
+          gain: 0.12,
+          attack: 0.006,
+          overtone: 0.35
+        });
+      });
+      this._sleighShimmer(t + 0.08, 0.065);
+      this._sleighShimmer(t + 0.28, 0.045);
+    }
+
+    playFireworkBurst() {
+      this.vibrate([18, 30, 25]);
+      const ctx = this._ensureContext();
+      if (!ctx || this.muted) return;
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+
+      const t = ctx.currentTime;
+      // Soft rising whoosh
+      this._voice(480, t, 0.24, { type: 'sine', gain: 0.07, attack: 0.02, endFreq: 1420, wet: 0.45 });
+      // Crisp celebratory bloom pop
+      this._voice(180, t + 0.22, 0.18, { type: 'sine', gain: 0.22, attack: 0.004, endFreq: 55, wet: 0.5 });
+      this._noisePop(t + 0.22, 0.36, { gain: 0.18, filterFreq: 1650, q: 0.7 });
+      // Sparkling crackles
+      this._sleighShimmer(t + 0.27, 0.065);
+      this._sleighShimmer(t + 0.39, 0.05);
+      this._sleighShimmer(t + 0.52, 0.036);
+      this._voice(1567.98, t + 0.26, 0.55, { type: 'sine', gain: 0.065, attack: 0.006, overtone: 0.25 });
+    }
+
+    playCameraShutter() {
+      this.vibrate(20);
+      const ctx = this._ensureContext();
+      if (!ctx || this.muted) return;
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+
+      const t = ctx.currentTime;
+      this._noisePop(t, 0.055, { gain: 0.2, filterFreq: 3200, q: 1.2 });
+      this._noisePop(t + 0.065, 0.07, { gain: 0.15, filterFreq: 2100, q: 1.0 });
+      this._voice(1318.51, t + 0.09, 0.22, { type: 'sine', gain: 0.08, attack: 0.005 });
     }
 
     playOpenFanfare() {

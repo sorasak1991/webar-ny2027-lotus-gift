@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#031d1a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>ของขวัญปีใหม่ 2027 — สวัสดีปีใหม่ ๒๕๗๐</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23052b26'/%3E%3Cpath d='M32 10l5 17 17 5-17 5-5 17-5-17-17-5 17-5z' fill='%23f5c542'/%3E%3C/svg%3E" />
 
   <!-- Google Fonts: Prompt (Thai) + Cormorant Garamond (Luxury Gold Display) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -13,9 +14,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <!-- Styles -->
-  <link rel="stylesheet" href="./css/style.css?v=7" />
+  <link rel="stylesheet" href="./css/style.css?v=8" />
 
-  <!-- Core WebAR & Effects Libraries -->
+  <!-- Core 3D Scene, Image Tracking & Confetti Libraries -->
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.4/dist/confetti.browser.min.js"></script>
@@ -77,12 +78,12 @@
   </div>
 
   <!-- ======================================================================
-       3. A-Frame 1.5.0 + MindAR 1.2.5 3D Scene
+       3. A-Frame 1.5.0 + MindAR 1.2.5 Interactive 3D Scene
        ====================================================================== -->
   <a-scene
     id="ar-scene"
     mindar-image="imageTargetSrc: ./assets/targets.mind; autoStart: false; uiLoading: no; uiError: no; uiScanning: no; filterMinCF: 0.0004; filterBeta: 0.004; warmupTolerance: 3; missTolerance: 6;"
-    renderer="colorManagement: true; exposure: 1.04; alpha: true; antialias: true;"
+    renderer="colorManagement: true; exposure: 1.05; alpha: true; antialias: true; preserveDrawingBuffer: true;"
     vr-mode-ui="enabled: false"
     xr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false"
@@ -91,15 +92,33 @@
     <!-- Camera -->
     <a-camera id="ar-camera" position="0 0 0" fov="60" look-controls="enabled: false"></a-camera>
 
-    <!-- Refined Champagne-Gold Studio Lighting (Directional for distance-invariant brilliance in MindAR) -->
+    <!-- Refined Champagne-Gold Studio Lighting (Directional for distance-invariant brilliance) -->
     <a-light type="ambient" color="#e8fffb" intensity="0.78"></a-light>
     <a-light type="hemisphere" color="#fff9e2" ground-color="#033b35" intensity="0.58"></a-light>
     <a-light id="key-light" type="directional" color="#fffaf0" intensity="0.82" position="1.4 2.4 2.8"></a-light>
     <a-light id="rim-light" type="directional" color="#ffe082" intensity="0.52" position="-1.5 1.8 1.6"></a-light>
     <a-light id="mint-fill" type="directional" color="#00d4b4" intensity="0.32" position="1.6 -0.4 1.8"></a-light>
 
-    <!-- MindAR Image Target Anchor -->
+    <!-- Card Unlock Target Anchor -->
     <a-entity id="ar-target" mindar-image-target="targetIndex: 0"></a-entity>
+
+    <!-- Magic Key Portal Flash (Appears briefly at the printed A6 card when unlocked!) -->
+    <a-entity id="portal-group" visible="false">
+      <a-plane
+        id="portal-ring"
+        position="0 0 0"
+        width="1.35"
+        height="1.35"
+        material="transparent: true; opacity: 0; depthWrite: false; shader: flat; side: double;"
+      ></a-plane>
+      <a-plane
+        id="portal-beam"
+        position="0 0.55 0"
+        width="0.92"
+        height="1.45"
+        material="transparent: true; opacity: 0; depthWrite: false; shader: flat; side: double;"
+      ></a-plane>
+    </a-entity>
 
     <!-- Unified 3D Gift Stage -->
     <a-entity id="gift-stage" visible="false">
@@ -117,8 +136,8 @@
         <a-plane
           id="aura-back"
           position="0 0.45 -0.34"
-          width="1.38"
-          height="1.38"
+          width="1.45"
+          height="1.45"
           material="transparent: true; opacity: 0.72; depthWrite: false; shader: flat;"
         ></a-plane>
         <a-ring
@@ -167,6 +186,33 @@
             depth="0.602"
             material="color: #d9a432; metalness: 0.84; roughness: 0.22;"
           ></a-box>
+        </a-entity>
+
+        <!-- Golden Light Beams Peeking Out of Box Seam on Charge Taps / Shakes -->
+        <a-entity id="box-light-rays" position="0 0.44 0" scale="0.8 0.01 0.8" visible="false">
+          <a-plane
+            id="box-ray-1"
+            position="0 0.38 0"
+            width="0.64"
+            height="0.86"
+            material="transparent: true; opacity: 0.88; depthWrite: false; shader: flat; side: double;"
+          ></a-plane>
+          <a-plane
+            id="box-ray-2"
+            position="0 0.38 0"
+            rotation="0 60 0"
+            width="0.64"
+            height="0.86"
+            material="transparent: true; opacity: 0.82; depthWrite: false; shader: flat; side: double;"
+          ></a-plane>
+          <a-plane
+            id="box-ray-3"
+            position="0 0.38 0"
+            rotation="0 -60 0"
+            width="0.64"
+            height="0.86"
+            material="transparent: true; opacity: 0.82; depthWrite: false; shader: flat; side: double;"
+          ></a-plane>
         </a-entity>
 
         <!-- Box Lid & 3D Gold Bow -->
@@ -248,55 +294,107 @@
         </a-entity>
       </a-entity>
 
-      <!-- 3D Star / Sparkle Particle Burst Container -->
+      <!-- 3D Star / Sparkle Particle Burst, Ambient Floating Sparkles & 3D Fireworks -->
       <a-entity id="burst-particles" position="0 0.45 0"></a-entity>
+      <a-entity id="ambient-sparkles" position="0 0 0"></a-entity>
+      <a-entity id="fireworks-particles" position="0 0 0"></a-entity>
 
-      <!-- BIG Cinematic Wide 3D Luxury Frame (16:9.5 — Full Uncropped Santa + Lotus's 500 Card, 360° Rotatable) -->
-      <a-entity id="gift-card-rig" position="0 0.35 0" scale="0.001 0.001 0.001" visible="false">
-        <!-- Solid Champagne-Gold 3D Bevelled Core -->
+      <!-- BIG 4-Layer 3D Pop-Out Holographic Diorama Frame (360° Rotatable + Classic Rollback Ready) -->
+      <a-entity id="gift-card-rig" position="0 -0.35 0.04" scale="0.001 0.001 0.001" visible="false">
+        <!-- Solid Champagne-Gold 3D Bevelled Core (sized to shadowbox in Pop-Out mode so Santa hat pops into open air!) -->
         <a-box
-          width="1.27"
-          height="0.775"
-          depth="0.036"
+          id="card-core"
+          position="0 -0.041 0"
+          width="1.20"
+          height="0.655"
+          depth="0.046"
           material="color: #ecc565; metalness: 0.9; roughness: 0.16;"
         ></a-box>
-        <!-- Front Face: Full Uncropped High-DPI Santa Photo holding Lotus's 500 Card -->
+
+        <!-- Classic Single-Layer Front Face (Used only in 'classic' rollback mode or custom user photo) -->
         <a-plane
           id="card-front"
           width="1.32"
           height="0.825"
-          position="0 0 0.021"
-          material="color: #ffffff; shader: flat; transparent: true; alphaTest: 0.05;"
+          position="0 0 0.026"
+          visible="false"
+          material="color: #ffffff; shader: flat; transparent: true; alphaTest: 0.05; side: front;"
         ></a-plane>
+
+        <!-- 4-Layer 3D Pop-Out Diorama Group -->
+        <a-entity id="popout-layers">
+          <!-- Layer 0: Deep Velvet Emerald Bokeh Backdrop + Fireworks -->
+          <a-plane
+            id="layer-bg"
+            width="1.32"
+            height="0.825"
+            position="0 0 0.025"
+            material="color: #ffffff; shader: flat; transparent: true; alphaTest: 0.05; side: front;"
+          ></a-plane>
+          <!-- Layer 1: Champagne-Gold Shadowbox Frame + 2027 Filigree -->
+          <a-plane
+            id="layer-frame"
+            width="1.32"
+            height="0.825"
+            position="0 0 0.046"
+            material="color: #ffffff; shader: flat; transparent: true; alphaTest: 0.02; side: front;"
+          ></a-plane>
+          <!-- Layer 2: Out-of-Bounds Santa Woman Cutout (Breaks ABOVE the top gold border!) -->
+          <a-plane
+            id="layer-person"
+            width="1.32"
+            height="0.825"
+            position="0 0 0.098"
+            material="color: #ffffff; shader: flat; transparent: true; alphaTest: 0.04; side: front;"
+          ></a-plane>
+          <!-- Layer 3: Floating Crisp Lotus's 500 Gift Card (Closest hero pop-out layer!) -->
+          <a-plane
+            id="layer-card"
+            width="1.32"
+            height="0.825"
+            position="0 0 0.148"
+            material="color: #ffffff; shader: flat; transparent: true; alphaTest: 0.04; side: front;"
+          ></a-plane>
+          <!-- Dynamic Holographic Rainbow-Gold Foil Sheen sweeping across the 500 card -->
+          <a-plane
+            id="layer-holo"
+            width="1.32"
+            height="0.825"
+            position="0 0 0.156"
+            material="color: #ffffff; shader: flat; transparent: true; depthWrite: false; side: front;"
+          ></a-plane>
+          <!-- Interactive Golden Mystery Seal (Covers the 500 card until tapped/peeled!) -->
+          <a-plane
+            id="layer-mystery"
+            width="1.32"
+            height="0.825"
+            position="0 0 0.172"
+            visible="false"
+            material="color: #ffffff; shader: flat; transparent: true; depthWrite: false; side: front;"
+          ></a-plane>
+        </a-entity>
+
         <!-- Back Face: Luxury Champagne-Gold & Emerald New Year 2027 Reverse -->
         <a-plane
           id="card-back"
           width="1.32"
           height="0.825"
-          position="0 0 -0.021"
+          position="0 0 -0.026"
           rotation="0 180 0"
-          material="color: #ffffff; shader: flat; transparent: true; alphaTest: 0.05;"
+          material="color: #ffffff; shader: flat; transparent: true; alphaTest: 0.05; side: front;"
         ></a-plane>
       </a-entity>
-
-      <!-- Floating 3D Thai Canvas Plaque (Anchored physical card mode only) -->
-      <a-plane
-        id="thai-plaque"
-        position="0 1.48 0"
-        width="1.12"
-        height="0.275"
-        scale="0.001 0.001 0.001"
-        visible="false"
-        material="color: #ffffff; transparent: true; alphaTest: 0.02; side: double; shader: flat;"
-      ></a-plane>
 
     </a-entity>
   </a-scene>
 
   <!-- ======================================================================
-       4. Invisible Touch Stage (Tap box Phase 1 / 360° Swipe-rotate Phase 3-4)
+       4. Invisible Touch Stage (Tap/Shake Phase 1 / Peel Mystery / 360° Rotate & Pinch)
        ====================================================================== -->
   <div id="touch-stage" class="hidden" aria-hidden="true"></div>
+
+  <!-- Camera Shutter Flash Overlay -->
+  <div id="shutter-flash" aria-hidden="true"></div>
 
   <!-- ======================================================================
        5. Ultra-Luxury Minimal Landing Screen (Unlocks Web Audio API on Tap)
@@ -330,7 +428,7 @@
       <p id="landing-sub" class="landing-monogram">SPECIAL EDITION</p>
 
       <div id="demo-mode-chip" class="demo-chip hidden">
-        ตัวอย่างโหมด 3D
+        ตัวอย่างการ์ดของขวัญ
       </div>
 
       <button id="start-btn" class="cta-btn" type="button">
@@ -344,7 +442,7 @@
   </main>
 
   <!-- ======================================================================
-       6. Scanning UI Overlay (Same familiar card-scanning flow, elevated luxury look)
+       6. Scanning UI Overlay (Card acts as Magic Key!)
        ====================================================================== -->
   <section id="scanning-hud" class="hidden" aria-label="หน้าส่องการ์ดของขวัญ">
     <div class="scan-top-pill">
@@ -359,7 +457,7 @@
         <span class="scan-corner br"></span>
         <div class="scan-laser"></div>
       </div>
-      <div class="scan-sub-hint">เล็งภาพปีใหม่ด้านบนของการ์ดให้อยู่ในกรอบ</div>
+      <div class="scan-sub-hint">เล็งภาพปีใหม่ด้านบนของการ์ดเพื่อปลดล็อกของขวัญ</div>
     </div>
 
     <button id="fallback-btn" class="fallback-trigger-btn" type="button">
@@ -368,19 +466,24 @@
   </section>
 
   <!-- ======================================================================
-       7. Phase 1 HUD (Tap box to open + 2.5s auto-open bar)
+       7. Phase 1 HUD (Interactive 3-Tap / Shake to Unbox + Auto-Open Bar)
        ====================================================================== -->
   <div id="phase1-hud" class="hidden">
     <button id="tap-open-btn" class="tap-open-btn" type="button">
-      แตะที่กล่องเพื่อเปิดของขวัญ
+      แตะหรือเขย่ากล่องเพื่อเปิด (0/3)
     </button>
+    <div class="charge-dots" aria-hidden="true">
+      <span class="charge-dot" data-dot="1"></span>
+      <span class="charge-dot" data-dot="2"></span>
+      <span class="charge-dot" data-dot="3"></span>
+    </div>
     <div class="auto-open-track">
       <div id="auto-open-fill" class="auto-open-fill"></div>
     </div>
   </div>
 
   <!-- ======================================================================
-       8. Phase 3 & 4 Reveal HUD (Luxury Top Banner + Interactive 3D Controls)
+       8. Phase 3 & 4 Reveal HUD (Luxury Top Banner + Interactive Controls)
        ====================================================================== -->
   <section id="reveal-hud" class="hidden" aria-label="เฉลยรางวัล">
     <div class="reveal-top-group">
@@ -392,21 +495,28 @@
         </p>
       </div>
       <div class="status-pills-row">
+        <button id="mystery-pill" class="micro-pill mystery-pill hidden" type="button">
+          แตะที่บัตรสีทองเพื่อเปิดลุ้นรางวัล ✨
+        </button>
         <span id="swipe-pill" class="micro-pill hidden">1 นิ้วหมุน 360° • 2 นิ้วถ่างซูม/บิด</span>
-        <span id="lock-pill" class="micro-pill lock-pill hidden">อิสระ AR • เอาออกจากการ์ดได้</span>
+        <span id="lock-pill" class="micro-pill lock-pill hidden">วางการ์ดลงได้ • หมุนดูอิสระ</span>
       </div>
     </div>
 
     <div class="reveal-bottom-group">
-      <div id="view-controls" class="view-controls" role="toolbar" aria-label="ควบคุมการแสดงผล 3 มิติ">
+      <div id="view-controls" class="view-controls" role="toolbar" aria-label="ควบคุมมุมมองการ์ดของขวัญ">
         <button id="zoom-out-btn" class="view-btn icon-btn" type="button" aria-label="ย่อขนาด">−</button>
         <button id="zoom-in-btn" class="view-btn icon-btn" type="button" aria-label="ขยายขนาด">+</button>
         <button id="flip-btn" class="view-btn" type="button">พลิกด้าน</button>
         <button id="rotate90-btn" class="view-btn" type="button">เต็มจอ 90°</button>
+        <button id="firework-btn" class="view-btn accent-btn" type="button">จุดพลุ 🎆</button>
         <button id="reset-view-btn" class="view-btn" type="button">รีเซ็ต</button>
       </div>
 
-      <div id="action-bar" class="action-bar">
+      <div id="action-bar" class="action-bar action-bar-3">
+        <button id="snapshot-btn" class="action-btn" type="button">
+          ถ่ายรูป 📸
+        </button>
         <button id="replay-btn" class="action-btn primary" type="button">
           ดูอีกรอบ ↻
         </button>
@@ -417,14 +527,33 @@
     </div>
   </section>
 
+  <!-- ======================================================================
+       9. Photo Snapshot Preview & Share Modal
+       ====================================================================== -->
+  <section id="snapshot-modal" class="hidden" aria-label="ตัวอย่างรูปภาพที่ถ่ายไว้">
+    <div class="snapshot-sheet">
+      <div class="snapshot-header">
+        <span>ภาพความประทับใจปีใหม่ ๒๕๗๐</span>
+        <button id="snapshot-close-x" class="snapshot-x" type="button" aria-label="ปิด">✕</button>
+      </div>
+      <div class="snapshot-img-wrap">
+        <img id="snapshot-preview-img" alt="ภาพของขวัญปีใหม่ 2027" />
+      </div>
+      <div class="snapshot-actions">
+        <button id="snapshot-share-btn" class="action-btn primary" type="button">แชร์ / บันทึกรูป</button>
+        <button id="snapshot-download-btn" class="action-btn" type="button">ดาวน์โหลด</button>
+      </div>
+    </div>
+  </section>
+
   <!-- Toast Banner -->
   <div id="toast-banner" role="status" aria-live="polite"></div>
 
-  <!-- Editable Config (Edit this single file on GitHub from mobile to change photo/text!) -->
-  <script src="./config.js?v=7"></script>
+  <!-- Editable Config (Edit this single file on GitHub from mobile to change photo/text/mode!) -->
+  <script src="./config.js?v=8"></script>
   <!-- Application Scripts -->
-  <script src="./js/audio.js?v=7"></script>
-  <script src="./js/textures.js?v=7"></script>
-  <script src="./js/app.js?v=7"></script>
+  <script src="./js/audio.js?v=8"></script>
+  <script src="./js/textures.js?v=8"></script>
+  <script src="./js/app.js?v=8"></script>
 </body>
 </html>

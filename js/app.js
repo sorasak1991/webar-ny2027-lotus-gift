@@ -1,22 +1,26 @@
 /**
- * WebAR New Year 2027 (2570) — Lotus's Gift Card 500 THB Controller
- * Handles:
+ * New Year 2027 (2570) — Interactive 3D Pop-Out Gift Experience Controller
+ * Features:
  *  - Strict In-App Browser detection (LINE, Facebook, Instagram, Messenger, TikTok)
- *  - Pre-flight assets/targets.mind validation + soft Fallback 3D switch
- *  - MindAR 1.2.5 + A-Frame 1.5.0 with Anti-Flip Camera-Aligned Upright Anchor
- *  - Option B ('brief-anchor'): Large upright box on A6 card briefly, then smooth
- *    one-way detach into Free Full-Screen Floating AR over live camera (never shrinks back!)
- *  - Option A ('instant-popout'): Immediate pop-out from A6 card to full-screen AR
- *  - Multi-touch controls: 1-finger 360° rotate, 2-finger pinch-zoom + twist + pan,
- *    double-tap zoom, plus toolbar buttons (-/+, flip, 90° fullscreen, reset)
- *  - Uninterrupted Web Audio BGM even after moving away from the printed A6 card
- *  - Instant ?demo=true test mode (zero camera needed)
+ *  - Printed A6 Card acts purely as Magic Key Portal -> immediate smooth fly-out to Full-Screen Free View
+ *  - MindAR near-plane safe framing (near=10 -> z=-400; demo near=0.005 -> z=-2.6)
+ *  - Interactive 3-Tap / Phone-Shake Unboxing with rising golden light rays & charge build-up
+ *  - 4-Layer 3D Pop-Out Diorama (Bokeh BG + Gold Shadowbox + Out-of-Bounds Santa + Floating 500 Card)
+ *    with Dynamic Holographic Foil Sheen & Interactive Golden Mystery Seal Reveal
+ *  - Audio-Reactive Beat Pulse, 3D Ambient Sparkles, and Interactive 3D Fireworks ("จุดพลุ")
+ *  - Gyroscope 3D Parallax + Multi-Touch (1-Finger 360° Rotate, 2-Finger Pinch-Zoom/Twist/Pan, Double-Tap)
+ *  - Live Camera + 3D Composite Photo Snapshot & Share Modal ("ถ่ายรูป")
+ *  - Instant 1-line Classic Rollback via config.js (experienceStyle: 'classic') or ?style=classic
  */
 (function () {
   'use strict';
 
-  const AUTO_OPEN_MS = 2200;
-  const PARTICLE_COUNT = 24;
+  const AUTO_OPEN_MS = 3800;
+  const MYSTERY_AUTO_PEEL_MS = 4500;
+  const MAX_CHARGE = 3;
+  const PARTICLE_COUNT = 26;
+  const AMBIENT_COUNT = 14;
+  const FIREWORK_POOL = 48;
   const FLOAT_DIST = 2.6;
   const MIN_ZOOM = 0.55;
   const MAX_ZOOM_PORTRAIT = 2.5;
@@ -25,36 +29,58 @@
   // Query parameters
   const params = new URLSearchParams(window.location.search);
   const isDemoQuery = params.get('demo') === 'true' || params.get('demo') === '1';
-  const forceInAppPreview = params.get('previewInApp'); // optional test helper: 'line' | 'fb'
-  const arModeQuery = params.get('arMode'); // optional override: 'brief' | 'instant'
+  const forceInAppPreview = params.get('previewInApp'); // 'line' | 'fb'
+  const styleQuery = params.get('style'); // optional test override: 'popout' | 'classic'
 
-  function getARPopoutMode() {
-    if (arModeQuery === 'instant' || arModeQuery === '1' || arModeQuery === 'a') {
-      return 'instant-popout';
-    }
-    if (arModeQuery === 'brief' || arModeQuery === '2' || arModeQuery === 'b') {
-      return 'brief-anchor';
-    }
+  function getExperienceStyle() {
+    if (styleQuery === 'classic') return 'classic';
+    if (styleQuery === 'popout') return 'popout';
     const cfg = window.GIFT_CONFIG || {};
-    return cfg.arPopoutMode === 'instant-popout' ? 'instant-popout' : 'brief-anchor';
+    return cfg.experienceStyle === 'classic' ? 'classic' : 'popout';
+  }
+
+  function isMysteryEnabled() {
+    if (getExperienceStyle() === 'classic') return false;
+    const cfg = window.GIFT_CONFIG || {};
+    return cfg.mysteryRevealEnabled !== false;
   }
 
   // State machine
   const state = {
-    mode: 'idle',          // 'idle' | 'ar' | 'studio'
-    phase: 0,              // 0: idle/scanning, 1: box wobble, 2: burst, 3: card reveal, 4: controls shown
+    mode: 'idle',          // 'idle' | 'camera' | 'studio'
+    phase: 0,              // 0: idle/scanning, 1: box charge/wobble, 2: burst, 3: reveal, 4: controls shown
     targetVisible: false,
-    stageAttach: 'studio', // 'ar' | 'camera-float' | 'studio'
-    freeMode: false,       // One-way detach lock: once true, targetFound never shrinks it back onto tiny A6 card
+    stageAttach: 'studio', // 'camera-float' | 'studio'
+    freeMode: true,
     texturesReady: false,
+    usePopoutLayers: false,
     arStarted: false,
+
+    // Magic Key Portal flash state
+    portalActive: false,
+    portalElapsed: 0,
+
+    // Phase 1 interactive 3-tap / shake charge state
     phase1Elapsed: 0,
-    phase1StartTime: 0,
+    boxCharge: 0,
+    boxBounceImpulse: 0,
     lastWobbleTickStep: -1,
+    lastShakeTime: 0,
+
+    // Phase 2 & 3 timelines
     burstElapsed: 0,
     cardElapsed: 0,
 
-    // Interactive 3D Card transform (1-finger rotate, 2-finger pinch-zoom/twist/pan, buttons)
+    // Interactive Golden Mystery Seal state
+    mysteryActive: false,
+    mysteryPeeling: false,
+    mysteryPeelT: 0,
+
+    // Audio-reactive & holographic animation
+    beatEnergy: 0,
+    lastHoloDrawTime: 0,
+
+    // Interactive 3D Card transform
     dragging: false,
     pinching: false,
     userInteracted: false,
@@ -65,6 +91,13 @@
     cardVelY: 0,
     cardVelX: 0,
     flipAnimTargetY: null,
+
+    // Subtle Gyroscope 3D Parallax offset
+    gyroTargetX: 0,
+    gyroTargetY: 0,
+    gyroX: 0,
+    gyroY: 0,
+    gyroBaseBeta: null,
 
     // Smooth zoom & pan
     currentZoom: 1.0,
@@ -80,13 +113,19 @@
     lastTapX: 0,
     lastTapY: 0,
 
+    // Latest captured photo blob/url for modal
+    snapshotBlob: null,
+    snapshotUrl: null,
+
     timers: []
   };
 
   // Core instances
   const audio = new window.GiftAudioEngine();
   let textures = null;
-  let particles = [];
+  let burstParticles = [];
+  let ambientSparkles = [];
+  let fireworkParticles = [];
   let toastTimer = null;
 
   // DOM References
@@ -106,12 +145,17 @@
     fallbackBtn: document.getElementById('fallback-btn'),
 
     touchStage: document.getElementById('touch-stage'),
+    shutterFlash: document.getElementById('shutter-flash'),
     phase1Hud: document.getElementById('phase1-hud'),
     tapOpenBtn: document.getElementById('tap-open-btn'),
+    chargeDots: Array.from(document.querySelectorAll('.charge-dot')),
     autoOpenFill: document.getElementById('auto-open-fill'),
 
     revealHud: document.getElementById('reveal-hud'),
     prizeBanner: document.getElementById('prize-banner'),
+    bannerLead: document.getElementById('banner-lead'),
+    bannerPrize: document.getElementById('banner-prize'),
+    mysteryPill: document.getElementById('mystery-pill'),
     swipePill: document.getElementById('swipe-pill'),
     lockPill: document.getElementById('lock-pill'),
     viewControls: document.getElementById('view-controls'),
@@ -119,10 +163,18 @@
     zoomInBtn: document.getElementById('zoom-in-btn'),
     flipBtn: document.getElementById('flip-btn'),
     rotate90Btn: document.getElementById('rotate90-btn'),
+    fireworkBtn: document.getElementById('firework-btn'),
     resetViewBtn: document.getElementById('reset-view-btn'),
     actionBar: document.getElementById('action-bar'),
+    snapshotBtn: document.getElementById('snapshot-btn'),
     replayBtn: document.getElementById('replay-btn'),
     muteBtn: document.getElementById('mute-btn'),
+
+    snapshotModal: document.getElementById('snapshot-modal'),
+    snapshotPreviewImg: document.getElementById('snapshot-preview-img'),
+    snapshotCloseX: document.getElementById('snapshot-close-x'),
+    snapshotShareBtn: document.getElementById('snapshot-share-btn'),
+    snapshotDownloadBtn: document.getElementById('snapshot-download-btn'),
 
     toastBanner: document.getElementById('toast-banner'),
 
@@ -130,6 +182,9 @@
     scene: document.getElementById('ar-scene'),
     camera: document.getElementById('ar-camera'),
     arTarget: document.getElementById('ar-target'),
+    portalGroup: document.getElementById('portal-group'),
+    portalRing: document.getElementById('portal-ring'),
+    portalBeam: document.getElementById('portal-beam'),
     giftStage: document.getElementById('gift-stage'),
     auraGroup: document.getElementById('aura-group'),
     auraFloor: document.getElementById('aura-floor'),
@@ -137,19 +192,32 @@
     auraRing: document.getElementById('aura-ring'),
     giftBoxRoot: document.getElementById('gift-box-root'),
     boxBase: document.getElementById('box-base'),
+    boxLightRays: document.getElementById('box-light-rays'),
+    boxRay1: document.getElementById('box-ray-1'),
+    boxRay2: document.getElementById('box-ray-2'),
+    boxRay3: document.getElementById('box-ray-3'),
     boxLid: document.getElementById('box-lid'),
     burstParticles: document.getElementById('burst-particles'),
+    ambientSparkles: document.getElementById('ambient-sparkles'),
+    fireworksParticles: document.getElementById('fireworks-particles'),
     giftCardRig: document.getElementById('gift-card-rig'),
+    cardCore: document.getElementById('card-core'),
     cardFront: document.getElementById('card-front'),
+    popoutLayers: document.getElementById('popout-layers'),
+    layerBg: document.getElementById('layer-bg'),
+    layerFrame: document.getElementById('layer-frame'),
+    layerPerson: document.getElementById('layer-person'),
+    layerCard: document.getElementById('layer-card'),
+    layerHolo: document.getElementById('layer-holo'),
+    layerMystery: document.getElementById('layer-mystery'),
     cardBack: document.getElementById('card-back'),
-    thaiPlaque: document.getElementById('thai-plaque'),
     keyLight: document.getElementById('key-light')
   };
 
   /* ========================================================================
      Utilities & Toast
      ======================================================================== */
-  function showToast(message, durationMs = 3400) {
+  function showToast(message, durationMs = 3200) {
     dom.toastBanner.textContent = message;
     dom.toastBanner.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
@@ -179,6 +247,13 @@
     return 1 - Math.pow(1 - t, 3);
   }
 
+  function disableFrustumCulling(rootEl) {
+    if (!rootEl || !rootEl.object3D) return;
+    rootEl.object3D.traverse((obj) => {
+      obj.frustumCulled = false;
+    });
+  }
+
   /* ========================================================================
      1. Strict In-App Browser Detection (LINE / Facebook / IG / Messenger)
      ======================================================================== */
@@ -194,18 +269,10 @@
       };
     }
 
-    if (/\bLine\//i.test(ua)) {
-      return { detected: true, app: 'LINE', isIOS };
-    }
-    if (/FBAN|FBAV|FB_IAB|Messenger/i.test(ua)) {
-      return { detected: true, app: 'Facebook', isIOS };
-    }
-    if (/Instagram/i.test(ua)) {
-      return { detected: true, app: 'Instagram', isIOS };
-    }
-    if (/BytedanceWebview|Musical_ly|TikTok/i.test(ua)) {
-      return { detected: true, app: 'TikTok', isIOS };
-    }
+    if (/\bLine\//i.test(ua)) return { detected: true, app: 'LINE', isIOS };
+    if (/FBAN|FBAV|FB_IAB|Messenger/i.test(ua)) return { detected: true, app: 'Facebook', isIOS };
+    if (/Instagram/i.test(ua)) return { detected: true, app: 'Instagram', isIOS };
+    if (/BytedanceWebview|Musical_ly|TikTok/i.test(ua)) return { detected: true, app: 'TikTok', isIOS };
 
     return { detected: false, app: null, isIOS };
   }
@@ -275,9 +342,10 @@
   }
 
   /* ========================================================================
-     2. Canvas Texture Binding & 3D Particle Pool Setup
+     2. Canvas Texture Binding & 3D Particle / Sparkle / Firework Pools
      ======================================================================== */
   function applyTextureToEntity(entityEl, texture, extraProps = {}) {
+    if (!entityEl) return;
     const apply = () => {
       const mesh = entityEl.getObject3D('mesh');
       if (!mesh || !mesh.material) return false;
@@ -297,46 +365,55 @@
 
   function buildBurstParticles(sparkleTexture) {
     const THREE = window.THREE;
-    dom.burstParticles.innerHTML = '';
-    particles = [];
+    const container = dom.burstParticles.object3D;
+    while (container.children.length) container.remove(container.children[0]);
+    burstParticles = [];
 
     const palette = ['#ffe680', '#00e5c3', '#ffd040', '#ffffff', '#7dffea'];
+    const octGeo = new THREE.OctahedronGeometry(1, 0);
 
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       const isStarSprite = i % 2 === 0;
-      const el = document.createElement(isStarSprite ? 'a-plane' : 'a-octahedron');
+      let mesh;
 
       if (isStarSprite) {
-        const s = 0.09 + (i % 4) * 0.035;
-        el.setAttribute('width', String(s));
-        el.setAttribute('height', String(s));
-        el.setAttribute('material', 'transparent: true; depthWrite: false; side: double; shader: flat; opacity: 0;');
-        applyTextureToEntity(el, sparkleTexture, {
-          blending: THREE.AdditiveBlending,
+        const s = 0.11 + (i % 4) * 0.035;
+        const geo = new THREE.PlaneGeometry(s, s);
+        const mat = new THREE.MeshBasicMaterial({
+          map: sparkleTexture,
+          color: new THREE.Color(palette[i % palette.length]),
           transparent: true,
-          depthWrite: false
+          opacity: 0,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide
         });
+        mesh = new THREE.Mesh(geo, mat);
       } else {
-        const r = 0.025 + (i % 3) * 0.012;
-        el.setAttribute('radius', String(r));
-        el.setAttribute(
-          'material',
-          `color: ${palette[i % palette.length]}; metalness: 0.85; roughness: 0.15; emissive: ${palette[i % palette.length]}; emissiveIntensity: 0.45; transparent: true; opacity: 0;`
-        );
+        const r = 0.022 + (i % 3) * 0.01;
+        const mat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(palette[i % palette.length]),
+          metalness: 0.85,
+          roughness: 0.15,
+          emissive: new THREE.Color(palette[i % palette.length]),
+          emissiveIntensity: 0.5,
+          transparent: true,
+          opacity: 0
+        });
+        mesh = new THREE.Mesh(octGeo, mat);
+        mesh.scale.setScalar(r);
       }
 
-      el.setAttribute('visible', 'false');
-      dom.burstParticles.appendChild(el);
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      container.add(mesh);
 
-      const angle = (i / PARTICLE_COUNT) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
-      const speedH = 0.55 + Math.random() * 0.95;
-      const speedY = 1.15 + Math.random() * 1.1;
-
-      particles.push({
-        el,
-        vx: Math.cos(angle) * speedH,
-        vy: speedY,
-        vz: Math.sin(angle) * speedH,
+      burstParticles.push({
+        mesh,
+        baseRadius: isStarSprite ? 1.0 : (0.022 + (i % 3) * 0.01),
+        vx: 0,
+        vy: 0,
+        vz: 0,
         spinX: (Math.random() - 0.5) * 8,
         spinY: (Math.random() - 0.5) * 8,
         x: 0,
@@ -348,23 +425,185 @@
     }
   }
 
+  function buildAmbientSparkles(sparkleTexture) {
+    const THREE = window.THREE;
+    const container = dom.ambientSparkles.object3D;
+    while (container.children.length) container.remove(container.children[0]);
+    ambientSparkles = [];
+
+    const tints = ['#fff6cc', '#ffe38a', '#9ff9ea', '#ffffff'];
+
+    for (let i = 0; i < AMBIENT_COUNT; i++) {
+      const s = 0.065 + (i % 4) * 0.024;
+      const geo = new THREE.PlaneGeometry(s, s);
+      const mat = new THREE.MeshBasicMaterial({
+        map: sparkleTexture,
+        color: new THREE.Color(tints[i % tints.length]),
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      container.add(mesh);
+
+      ambientSparkles.push({
+        mesh,
+        baseX: (Math.random() - 0.5) * 1.65,
+        baseY: (Math.random() - 0.5) * 1.25,
+        baseZ: -0.25 + Math.random() * 0.45,
+        speed: 0.14 + Math.random() * 0.18,
+        phase: Math.random() * Math.PI * 2,
+        drift: 0.04 + Math.random() * 0.05
+      });
+    }
+  }
+
+  function buildFireworkParticles(sparkleTexture) {
+    const THREE = window.THREE;
+    const container = dom.fireworksParticles.object3D;
+    while (container.children.length) container.remove(container.children[0]);
+    fireworkParticles = [];
+
+    const colors = ['#fff3b0', '#f5c542', '#00f2cf', '#ffffff', '#ffd166', '#9cf9ea'];
+
+    for (let i = 0; i < FIREWORK_POOL; i++) {
+      const s = 0.105 + (i % 3) * 0.032;
+      const geo = new THREE.PlaneGeometry(s, s);
+      const mat = new THREE.MeshBasicMaterial({
+        map: sparkleTexture,
+        color: new THREE.Color(colors[i % colors.length]),
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      container.add(mesh);
+
+      fireworkParticles.push({
+        mesh,
+        x: 0,
+        y: 0,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        life: 0,
+        maxLife: 1.0
+      });
+    }
+  }
+
+  function spawn3DFirework(cx, cy, cz, startIdx, count) {
+    for (let k = 0; k < count; k++) {
+      const p = fireworkParticles[(startIdx + k) % fireworkParticles.length];
+      if (!p) continue;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const speed = 0.55 + Math.random() * 0.85;
+      p.x = cx;
+      p.y = cy;
+      p.z = cz;
+      p.vx = Math.sin(phi) * Math.cos(theta) * speed;
+      p.vy = Math.cos(phi) * speed + 0.25;
+      p.vz = Math.sin(phi) * Math.sin(theta) * speed * 0.5;
+      p.maxLife = 0.95 + Math.random() * 0.55;
+      p.life = p.maxLife;
+      p.mesh.position.set(p.x, p.y, p.z);
+      p.mesh.visible = true;
+    }
+  }
+
+  function launchFireworkShow(burstCount = 2, withSound = true) {
+    if (withSound) {
+      audio.ensureRunning();
+      audio.playFireworkBurst();
+    }
+    const perBurst = Math.floor(FIREWORK_POOL / 2);
+    spawn3DFirework((Math.random() - 0.5) * 0.9, 0.35 + Math.random() * 0.25, -0.18, 0, perBurst);
+    if (burstCount >= 2) {
+      scheduleTimer(() => {
+        if (withSound) audio.playFireworkBurst();
+        spawn3DFirework((Math.random() - 0.5) * 0.9, 0.28 + Math.random() * 0.3, -0.12, perBurst, perBurst);
+      }, 280);
+    }
+    fireCelebrationConfetti(42);
+  }
+
+  function configureCardModeVisuals() {
+    const usePopout = Boolean(textures && textures.hasPopoutLayers && getExperienceStyle() !== 'classic');
+    state.usePopoutLayers = usePopout;
+
+    if (usePopout) {
+      dom.cardFront.setAttribute('visible', 'false');
+      dom.popoutLayers.setAttribute('visible', 'true');
+      // Shadowbox bevelled rim sized to frame box (y: 112..768) so Santa hat pops into open air!
+      dom.cardCore.setAttribute('width', '1.20');
+      dom.cardCore.setAttribute('height', '0.655');
+      dom.cardCore.setAttribute('depth', '0.046');
+      dom.cardCore.setAttribute('position', '0 -0.041 0');
+    } else {
+      dom.cardFront.setAttribute('visible', 'true');
+      dom.popoutLayers.setAttribute('visible', 'false');
+      // Classic full-frame rim
+      dom.cardCore.setAttribute('width', '1.27');
+      dom.cardCore.setAttribute('height', '0.775');
+      dom.cardCore.setAttribute('depth', '0.036');
+      dom.cardCore.setAttribute('position', '0 0 0');
+    }
+  }
+
   async function initTextures() {
-    if (state.texturesReady) return;
+    if (state.texturesReady) {
+      configureCardModeVisuals();
+      return;
+    }
     textures = await window.GiftTextures.createAll();
     const THREE = window.THREE;
 
-    applyTextureToEntity(dom.cardFront, textures.cardFront, {
+    applyTextureToEntity(dom.cardFront, textures.cardFront, { transparent: true, alphaTest: 0.05 });
+    applyTextureToEntity(dom.cardBack, textures.cardBack, { transparent: true, alphaTest: 0.05 });
+
+    if (textures.hasPopoutLayers) {
+      applyTextureToEntity(dom.layerBg, textures.popoutBg, { transparent: true, alphaTest: 0.05 });
+      applyTextureToEntity(dom.layerFrame, textures.popoutFrame, { transparent: true, alphaTest: 0.02 });
+      applyTextureToEntity(dom.layerPerson, textures.popoutPerson, { transparent: true, alphaTest: 0.04 });
+      applyTextureToEntity(dom.layerCard, textures.popoutCard, { transparent: true, alphaTest: 0.04 });
+      applyTextureToEntity(dom.layerHolo, textures.holoShimmer, {
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      applyTextureToEntity(dom.layerMystery, textures.mysteryVeil, {
+        transparent: true,
+        depthWrite: false
+      });
+    }
+
+    applyTextureToEntity(dom.portalRing, textures.portalRing, {
       transparent: true,
-      alphaTest: 0.05
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
     });
-    applyTextureToEntity(dom.cardBack, textures.cardBack, {
+    applyTextureToEntity(dom.portalBeam, textures.lightRay, {
       transparent: true,
-      alphaTest: 0.05
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
     });
-    applyTextureToEntity(dom.thaiPlaque, textures.plaque, {
-      transparent: true,
-      alphaTest: 0.02
+    [dom.boxRay1, dom.boxRay2, dom.boxRay3].forEach((rayEl) => {
+      applyTextureToEntity(rayEl, textures.lightRay, {
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
     });
+
     applyTextureToEntity(dom.auraFloor, textures.aura, {
       transparent: true,
       depthWrite: false,
@@ -377,11 +616,17 @@
     });
 
     buildBurstParticles(textures.sparkle);
+    buildAmbientSparkles(textures.sparkle);
+    buildFireworkParticles(textures.sparkle);
+    configureCardModeVisuals();
+    disableFrustumCulling(dom.giftStage);
+    disableFrustumCulling(dom.portalGroup);
+
     state.texturesReady = true;
   }
 
   /* ========================================================================
-     3. Smart Frustum Framing, Anti-Flip Upright Anchor & Free AR Controller
+     3. Smart Frustum Framing, Magic Portal, Gyroscope & Audio-Reactive Tick
      ======================================================================== */
   function getMaxZoom() {
     const w = window.innerWidth || 375;
@@ -392,9 +637,6 @@
   function getFloatDist() {
     const threeCam = dom.camera && dom.camera.getObject3D('camera');
     if (threeCam && Number.isFinite(threeCam.near) && Number.isFinite(threeCam.far)) {
-      // MindAR 1.2.5 sets camera.near = 10 and camera.far = 100000!
-      // Stay safely ~40x past camera.near (e.g. 400 in MindAR, 2.6 in Demo/Studio) so the 3D card
-      // NEVER gets clipped by the near plane even at 2.5x zoom spinning 360°.
       const minSafe = Math.max(FLOAT_DIST, threeCam.near * 40);
       const maxSafe = Math.max(minSafe, threeCam.far * 0.15);
       return Math.min(minSafe, maxSafe);
@@ -432,7 +674,6 @@
     const isReveal = state.phase >= 3;
 
     if (!isReveal) {
-      // Phase 1 & 2 floating gift box: prominent & centered
       const boxScale = Math.min((visW * 0.56) / 0.64, (visH * 0.34) / 0.68);
       return {
         posY: -0.24 * boxScale,
@@ -443,8 +684,6 @@
       };
     }
 
-    // Phase 3+: Exact frustum-fitted Hero 3D Frame (1.32 x 0.825)
-    // Automatically expands dramatically when rotated 90° on portrait phones!
     const cosR = Math.abs(Math.cos(state.cardRollZ));
     const sinR = Math.abs(Math.sin(state.cardRollZ));
     const effW = 1.32 * cosR + 0.825 * sinR;
@@ -452,10 +691,9 @@
 
     const isPortrait = visW < visH;
     const safeW = visW * (isPortrait ? 0.94 : 0.84);
-    const safeH = visH * (state.isRotated90 ? 0.69 : (isPortrait ? 0.64 : 0.66));
+    const safeH = visH * (state.isRotated90 ? 0.68 : (isPortrait ? 0.62 : 0.66));
     const fitScale = Math.min(safeW / effW, safeH / effH);
 
-    // Subtle vertical balance keeps card cleanly clear of top pills and bottom toolbar
     const centerY = isPortrait ? (state.isRotated90 ? -0.01 * visH : 0.03 * visH) : 0.02 * visH;
 
     return {
@@ -475,12 +713,50 @@
     }
   }
 
+  function triggerMagicPortalAtCard() {
+    if (!dom.portalGroup || !dom.arTarget || !dom.camera) return;
+    const THREE = window.THREE;
+    const targetObj = dom.arTarget.object3D;
+    const camObj = dom.camera.object3D;
+    camObj.updateMatrixWorld(true);
+    targetObj.updateMatrixWorld(true);
+
+    const tPos = new THREE.Vector3();
+    const tQuat = new THREE.Quaternion();
+    const tScale = new THREE.Vector3();
+    const cPos = new THREE.Vector3();
+    const cQuat = new THREE.Quaternion();
+
+    camObj.getWorldPosition(cPos);
+    camObj.getWorldQuaternion(cQuat);
+    targetObj.matrixWorld.decompose(tPos, tQuat, tScale);
+
+    const dist = tPos.distanceTo(cPos);
+    if (dist > 0.15 && Number.isFinite(dist)) {
+      const { visW } = getFrustumSizeAt(dist);
+      const portalScale = (visW * 0.62) / 1.35;
+      dom.portalGroup.object3D.position.copy(tPos);
+      dom.portalGroup.object3D.quaternion.copy(cQuat);
+      dom.portalGroup.object3D.scale.set(portalScale, portalScale, portalScale);
+    } else {
+      const floatDist = getFloatDist();
+      const { visW } = getFrustumSizeAt(floatDist);
+      const portalScale = (visW * 0.62) / 1.35;
+      const offset = new THREE.Vector3(0, 0, -floatDist).applyQuaternion(cQuat);
+      dom.portalGroup.object3D.position.copy(cPos).add(offset);
+      dom.portalGroup.object3D.quaternion.copy(cQuat);
+      dom.portalGroup.object3D.scale.set(portalScale, portalScale, portalScale);
+    }
+
+    state.portalActive = true;
+    state.portalElapsed = 0;
+    dom.portalGroup.setAttribute('visible', 'true');
+  }
+
   function registerSmartAnimatorComponent() {
     if (!window.AFRAME || window.AFRAME.components['gift-stage-controller']) return;
 
     const THREE = window.THREE;
-    // Slight charming downward presentation tilt facing the camera (NEVER upside-down!)
-    const arBoxTiltQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.14, 0, 0));
     const floatBoxTiltQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.11, 0, 0));
     const floatCardTiltQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.02, 0, 0));
     const tmpPos = new THREE.Vector3();
@@ -488,7 +764,6 @@
     const tmpScale = new THREE.Vector3();
     const camPos = new THREE.Vector3();
     const camQuat = new THREE.Quaternion();
-    const camUp = new THREE.Vector3();
     const localOffset = new THREE.Vector3();
     const cardEuler = new THREE.Euler(0, 0, 0, 'XYZ');
     let snappedOnce = false;
@@ -497,11 +772,38 @@
       tick: function (time, deltaMs) {
         const dt = Math.min((deltaMs || 16) / 1000, 0.05);
         const stageObj = dom.giftStage.object3D;
+        const tSec = time / 1000;
+
+        // 0. Magic Key Portal animation (brief golden flash where card unlocked!)
+        if (state.portalActive) {
+          state.portalElapsed += dt;
+          const pt = Math.min(1, state.portalElapsed / 1.15);
+          const expand = 0.45 + easeOutCubic(Math.min(1, pt * 1.4)) * 0.95;
+          const fade = pt < 0.35 ? pt / 0.35 : Math.max(0, 1 - (pt - 0.35) / 0.65);
+
+          dom.portalRing.object3D.rotation.z = state.portalElapsed * 2.4;
+          dom.portalRing.object3D.scale.set(expand, expand, 1);
+          const ringMesh = dom.portalRing.getObject3D('mesh');
+          if (ringMesh && ringMesh.material) ringMesh.material.opacity = fade * 0.95;
+
+          dom.portalBeam.object3D.scale.set(0.6 + expand * 0.5, 0.5 + expand * 0.8, 1);
+          const beamMesh = dom.portalBeam.getObject3D('mesh');
+          if (beamMesh && beamMesh.material) beamMesh.material.opacity = fade * 0.72;
+
+          if (pt >= 1) {
+            state.portalActive = false;
+            dom.portalGroup.setAttribute('visible', 'false');
+          }
+        }
 
         if (state.phase === 0) {
           snappedOnce = false;
           return;
         }
+
+        // Decay audio-reactive beat pulse & box bounce impulse
+        state.beatEnergy *= Math.exp(-5.5 * dt);
+        state.boxBounceImpulse *= Math.exp(-8.5 * dt);
 
         const camObj = dom.camera.object3D;
         const targetObj = dom.arTarget.object3D;
@@ -509,10 +811,12 @@
         camObj.getWorldPosition(camPos);
         camObj.getWorldQuaternion(camQuat);
 
-        // Smoothly damp zoom, roll, and pan
+        // Smooth zoom, roll, pan, and gyroscope parallax
         const smoothK = 1 - Math.exp(-10 * dt);
         state.currentZoom += (state.targetZoom - state.currentZoom) * smoothK;
         state.cardRollZ += (state.targetRollZ - state.cardRollZ) * smoothK;
+        state.gyroX += (state.gyroTargetX - state.gyroX) * (1 - Math.exp(-6.5 * dt));
+        state.gyroY += (state.gyroTargetY - state.gyroY) * (1 - Math.exp(-6.5 * dt));
 
         if (state.targetZoom <= 1.05 && !state.pinching) {
           state.targetPanX *= Math.exp(-6 * dt);
@@ -521,94 +825,52 @@
         state.panX += (state.targetPanX - state.panX) * smoothK;
         state.panY += (state.targetPanY - state.panY) * smoothK;
 
-        // 1. Update Stage Transform:
-        //    - Brief Anchor Mode (Phase 1-2 on A6 card): follows A6 card's 3D position,
-        //      scaled LARGE relative to screen frustum, and ALWAYS camera-aligned upright (never upside-down!)
-        //    - Free Full-Screen AR / Studio Mode: smoothly glides to Hero Center over live camera!
-        let anchoredToValidTarget = false;
-        if (state.stageAttach === 'ar' && state.targetVisible && !state.freeMode) {
-          targetObj.updateMatrixWorld(true);
-          targetObj.matrixWorld.decompose(tmpPos, tmpQuat, tmpScale);
-          const rawDist = tmpPos.distanceTo(camPos);
+        // 1. Free Full-Screen Camera-Aligned Stage Transform (Pop-Out from Magic Key -> Hero Center!)
+        const pose = getCameraFloatPose();
+        const maxPanX = pose.visW * 0.42 * Math.max(0.2, state.currentZoom - 0.55);
+        const maxPanY = pose.visH * 0.34 * Math.max(0.2, state.currentZoom - 0.55);
+        state.targetPanX = Math.max(-maxPanX, Math.min(maxPanX, state.targetPanX));
+        state.targetPanY = Math.max(-maxPanY, Math.min(maxPanY, state.targetPanY));
 
-          if (rawDist > 0.15 && Number.isFinite(rawDist)) {
-            anchoredToValidTarget = true;
-            const { visW, visH } = getFrustumSizeAt(rawDist);
-            const minDim = Math.min(visW, visH);
+        localOffset.set(state.panX, pose.posY + state.panY, pose.posZ).applyQuaternion(camQuat);
+        tmpPos.copy(camPos).add(localOffset);
+        tmpQuat.copy(camQuat).multiply(state.phase >= 3 ? floatCardTiltQuat : floatBoxTiltQuat);
+        tmpScale.set(pose.scale, pose.scale, pose.scale);
 
-            // Prominent scale on the small A6 card (~50% to 66% of screen width, never tiny!)
-            const minScreenScale = (visW * 0.48) / 0.64;
-            const maxScreenScale = (minDim * 0.66) / 0.64;
-            const boostedPhysical = tmpScale.x * 1.9;
-            const anchorScale = Math.min(maxScreenScale, Math.max(minScreenScale, boostedPhysical));
-
-            // Center the box nicely on the A6 card in camera-upright orientation
-            camUp.set(0, 1, 0).applyQuaternion(camQuat);
-            tmpPos.addScaledVector(camUp, -0.22 * anchorScale);
-            tmpQuat.copy(camQuat).multiply(arBoxTiltQuat);
-            tmpScale.set(anchorScale, anchorScale, anchorScale);
-
-            if (!snappedOnce) {
-              stageObj.position.copy(tmpPos);
+        if (!snappedOnce) {
+          // If unlocked via printed A6 key with a valid pose, start from the card's position so the box flies out!
+          let startedFromKey = false;
+          if (state.mode === 'camera' && state.targetVisible) {
+            targetObj.updateMatrixWorld(true);
+            targetObj.getWorldPosition(stageObj.position);
+            const rawDist = stageObj.position.distanceTo(camPos);
+            if (rawDist > 0.15 && Number.isFinite(rawDist)) {
+              const { visW } = getFrustumSizeAt(rawDist);
+              const startScale = (visW * 0.42) / 0.64;
               stageObj.quaternion.copy(tmpQuat);
-              stageObj.scale.copy(tmpScale);
-              snappedOnce = true;
-            } else {
-              const alpha = 1 - Math.exp(-12 * dt);
-              stageObj.position.lerp(tmpPos, alpha);
-              stageObj.quaternion.slerp(tmpQuat, alpha);
-              stageObj.scale.lerp(tmpScale, alpha);
+              stageObj.scale.set(startScale, startScale, startScale);
+              startedFromKey = true;
             }
           }
-        }
-
-        if (!anchoredToValidTarget) {
-          // Free Full-Screen Floating AR over live camera (or Studio 3D mode)
-          const pose = getCameraFloatPose();
-
-          // Clamp pan so the enlarged card never leaves the visible screen
-          const maxPanX = pose.visW * 0.42 * Math.max(0.2, state.currentZoom - 0.55);
-          const maxPanY = pose.visH * 0.34 * Math.max(0.2, state.currentZoom - 0.55);
-          state.targetPanX = Math.max(-maxPanX, Math.min(maxPanX, state.targetPanX));
-          state.targetPanY = Math.max(-maxPanY, Math.min(maxPanY, state.targetPanY));
-
-          localOffset.set(state.panX, pose.posY + state.panY, pose.posZ).applyQuaternion(camQuat);
-          tmpPos.copy(camPos).add(localOffset);
-          tmpQuat.copy(camQuat).multiply(state.phase >= 3 ? floatCardTiltQuat : floatBoxTiltQuat);
-          tmpScale.set(pose.scale, pose.scale, pose.scale);
-
-          if (!snappedOnce) {
-            // If Option A ('instant-popout') just detected the card with a valid pose, start from card position so it flies out!
-            let usedTargetStart = false;
-            if (state.mode === 'ar' && state.targetVisible) {
-              targetObj.updateMatrixWorld(true);
-              targetObj.getWorldPosition(stageObj.position);
-              if (stageObj.position.distanceTo(camPos) > 0.15) {
-                stageObj.quaternion.copy(tmpQuat);
-                stageObj.scale.setScalar(pose.scale * 0.55);
-                usedTargetStart = true;
-              }
-            }
-            if (!usedTargetStart) {
-              stageObj.position.copy(tmpPos);
-              stageObj.quaternion.copy(tmpQuat);
-              stageObj.scale.copy(tmpScale);
-            }
-            snappedOnce = true;
-          } else {
-            const lerpRate = state.phase >= 3 ? 6.8 : 8.5;
-            const alpha = 1 - Math.exp(-lerpRate * dt);
-            stageObj.position.lerp(tmpPos, alpha);
-            stageObj.quaternion.slerp(tmpQuat, alpha);
-            stageObj.scale.lerp(tmpScale, alpha);
+          if (!startedFromKey) {
+            stageObj.position.copy(tmpPos);
+            stageObj.quaternion.copy(tmpQuat);
+            stageObj.scale.copy(tmpScale);
           }
+          snappedOnce = true;
+        } else {
+          const lerpRate = state.phase === 1 ? 5.6 : 6.8;
+          const alpha = 1 - Math.exp(-lerpRate * dt);
+          stageObj.position.lerp(tmpPos, alpha);
+          stageObj.quaternion.slerp(tmpQuat, alpha);
+          stageObj.scale.lerp(tmpScale, alpha);
         }
 
-        // 2. Subtle Golden Aura Pulse & Slow Rotation
-        const tSec = time / 1000;
-        const auraScale = 1 + Math.sin(tSec * 3.4) * 0.08;
+        // 2. Audio-Reactive Golden Aura Halo & Specular Light
+        const beatBoost = 1 + state.beatEnergy * 0.14;
+        const auraScale = (1 + Math.sin(tSec * 3.4) * 0.06) * beatBoost;
         const hideBase = state.phase >= 3 && (state.currentZoom > 1.18 || Math.abs(Math.sin(state.cardRollZ)) > 0.25);
-        const floorTargetScale = hideBase ? 0.001 : (state.phase >= 3 ? 0.55 : 1.0);
+        const floorTargetScale = hideBase ? 0.001 : (state.phase >= 3 ? 0.52 : 1.0);
         const curFloorS = dom.auraFloor.object3D.scale.x || 1;
         const nextFloorS = curFloorS + (floorTargetScale * auraScale - curFloorS) * (1 - Math.exp(-7 * dt));
 
@@ -617,49 +879,61 @@
         dom.auraFloor.object3D.position.y = state.phase >= 3 ? -0.76 : 0.01;
 
         dom.auraRing.object3D.position.y = state.phase >= 3 ? -0.75 : 0.02;
-        const ringS = hideBase ? 0.001 : (state.phase >= 3 ? 0.55 : 1.0) * (1 + Math.sin(tSec * 4) * 0.05);
+        const ringS = hideBase ? 0.001 : (state.phase >= 3 ? 0.52 : 1.0) * (1 + Math.sin(tSec * 4) * 0.05 + state.beatEnergy * 0.08);
         dom.auraRing.object3D.scale.set(ringS, ringS, 1);
 
-        // Keep back aura safely behind full 360° card rotation radius (z = -0.82)
-        const backAuraS = state.phase >= 3 ? (1.15 + (state.currentZoom - 1) * 0.35) : 1.0;
+        const backAuraS = state.phase >= 3 ? (1.18 + (state.currentZoom - 1) * 0.35 + state.beatEnergy * 0.1) : (1.0 + state.beatEnergy * 0.08);
         dom.auraBack.object3D.position.set(0, state.phase >= 3 ? 0.02 : 0.45, state.phase >= 3 ? -0.82 : -0.34);
         dom.auraBack.object3D.rotation.z = -tSec * 0.35;
         dom.auraBack.object3D.scale.set(backAuraS, backAuraS, 1);
 
-        // Moving subtle highlight light for specular shimmer on the card
         dom.keyLight.object3D.position.set(
           Math.sin(tSec * 0.9) * 1.9,
           2.2,
           2.6 + Math.cos(tSec * 0.9) * 0.5
         );
 
-        // 3. Phase 1: Box Wobble + Pop-in + Auto-Open Countdown (never stalls if card moves away!)
+        // 3. Phase 1: Interactive 3-Tap / Shake Charge Unboxing + Light Beams
         if (state.phase === 1) {
           state.phase1Elapsed += deltaMs || 16;
 
-          const progress = Math.min(1, state.phase1Elapsed / AUTO_OPEN_MS);
-          dom.autoOpenFill.style.width = `${(progress * 100).toFixed(1)}%`;
+          const chargeFrac = state.boxCharge / MAX_CHARGE;
+          const timeFrac = Math.min(1, state.phase1Elapsed / AUTO_OPEN_MS);
+          const combinedProgress = Math.max(chargeFrac, timeFrac);
+          dom.autoOpenFill.style.width = `${(combinedProgress * 100).toFixed(1)}%`;
 
-          // Pop-in scale during first 0.42s
           const popT = Math.min(1, state.phase1Elapsed / 420);
-          const popScale = easeOutBack(popT);
+          const popScale = easeOutBack(popT) * (1 + state.boxBounceImpulse * 0.16);
 
-          // Increasing anticipatory wobble intensity
-          const wobbleSpeed = 11 + progress * 10;
-          const wobbleAmp = 0.08 + progress * 0.09;
+          const wobbleSpeed = 10 + combinedProgress * 14;
+          const wobbleAmp = 0.06 + combinedProgress * 0.12 + state.boxBounceImpulse * 0.08;
           const phase1Sec = state.phase1Elapsed / 1000;
 
           dom.giftBoxRoot.object3D.scale.set(popScale, popScale, popScale);
-          dom.giftBoxRoot.object3D.position.y = Math.abs(Math.sin(phase1Sec * 6.5)) * 0.045;
+          dom.giftBoxRoot.object3D.position.y = Math.abs(Math.sin(phase1Sec * 6.5)) * 0.045 + state.boxBounceImpulse * 0.1;
           dom.giftBoxRoot.object3D.rotation.z = Math.sin(phase1Sec * wobbleSpeed) * wobbleAmp;
-          dom.giftBoxRoot.object3D.rotation.y = Math.sin(phase1Sec * 3.8) * 0.22;
+          dom.giftBoxRoot.object3D.rotation.y = Math.sin(phase1Sec * 3.8) * 0.24;
 
-          // Lid subtly rattles before bursting
-          dom.boxLid.object3D.position.set(0, 0.475 + Math.abs(Math.sin(phase1Sec * 14)) * 0.028, 0);
-          dom.boxLid.object3D.rotation.set(0, 0, Math.cos(phase1Sec * 14) * 0.05);
+          // Lid lifts higher with each charge tap/shake so golden light beams pour out!
+          const seamLift = state.boxCharge * 0.042 + Math.abs(Math.sin(phase1Sec * 14)) * (0.025 + state.boxCharge * 0.012);
+          dom.boxLid.object3D.position.set(0, 0.475 + seamLift, 0);
+          dom.boxLid.object3D.rotation.set(
+            -state.boxCharge * 0.04,
+            0,
+            Math.cos(phase1Sec * 14) * (0.05 + state.boxCharge * 0.03)
+          );
 
-          // Gentle wobble rattle sound ticks at 0.6s, 1.2s, 1.8s
-          const tickStep = Math.floor(state.phase1Elapsed / 600);
+          // Rising golden light rays from box seam
+          const rayEnergy = Math.max(state.boxCharge / MAX_CHARGE, timeFrac * 0.55);
+          if (rayEnergy > 0.12) {
+            dom.boxLightRays.setAttribute('visible', 'true');
+            const rayH = 0.18 + rayEnergy * 1.15 + state.beatEnergy * 0.12;
+            const rayW = 0.65 + rayEnergy * 0.55;
+            dom.boxLightRays.object3D.scale.set(rayW, rayH, rayW);
+            dom.boxLightRays.object3D.rotation.y = tSec * 0.9;
+          }
+
+          const tickStep = Math.floor(state.phase1Elapsed / 900);
           if (tickStep > state.lastWobbleTickStep && tickStep >= 1 && tickStep <= 3) {
             state.lastWobbleTickStep = tickStep;
             audio.playWobbleTick(tickStep);
@@ -670,13 +944,11 @@
           }
         }
 
-        // 4. Phase 2+: Lid Burst Fly-off & 3D Star Particles Physics
+        // 4. Phase 2+: Lid Fly-Off, 3D Burst Particles & 3D Fireworks Physics
         if (state.phase >= 2) {
           state.burstElapsed += dt;
 
-          // In Phase 3, gracefully tuck the gift box low beneath the giant hero card
-          // (and fade/hide it when zoomed in or rotated 90° so the photo gets 100% of the stage!)
-          const targetBoxScale = state.phase >= 3 ? (hideBase ? 0.001 : 0.46) : 1.0;
+          const targetBoxScale = state.phase >= 3 ? (hideBase ? 0.001 : 0.44) : 1.0;
           const targetBoxY = state.phase >= 3 ? (hideBase ? -1.05 : -0.78) : 0;
           const curScale = dom.giftBoxRoot.object3D.scale.x || 1;
           const nextBoxScale = curScale + (targetBoxScale - curScale) * (1 - Math.exp(-6.5 * dt));
@@ -688,7 +960,14 @@
           dom.giftBoxRoot.object3D.position.y = nextBoxY;
           dom.giftBoxRoot.object3D.scale.set(nextBoxScale, nextBoxScale, nextBoxScale);
 
-          // Fly lid upward, tilted backward, and fade cleanly out
+          // Fade box seam rays gracefully after burst
+          if (state.burstElapsed < 0.6) {
+            const rt = Math.max(0.001, 1 - state.burstElapsed / 0.6);
+            dom.boxLightRays.object3D.scale.set(1.2, 1.4 * rt, 1.2);
+          } else {
+            dom.boxLightRays.setAttribute('visible', 'false');
+          }
+
           if (state.burstElapsed < 1.1) {
             const lt = Math.min(1, state.burstElapsed / 0.85);
             const e = easeOutCubic(lt);
@@ -700,40 +979,59 @@
               dom.boxLid.setAttribute('visible', 'false');
             }
           }
-
-          // Update 3D burst particles
-          particles.forEach((p) => {
-            if (p.life <= 0) return;
-            p.life -= dt;
-            if (p.life <= 0) {
-              p.el.setAttribute('visible', 'false');
-              return;
-            }
-            p.vy -= 2.25 * dt; // soft gravity
-            p.x += p.vx * dt;
-            p.y += p.vy * dt;
-            p.z += p.vz * dt;
-            p.el.object3D.position.set(p.x, p.y, p.z);
-            p.el.object3D.rotation.x += p.spinX * dt;
-            p.el.object3D.rotation.y += p.spinY * dt;
-
-            const ratio = Math.max(0, p.life / p.maxLife);
-            const s = 0.55 + ratio * 0.75;
-            p.el.object3D.scale.set(s, s, s);
-            const mesh = p.el.getObject3D('mesh');
-            if (mesh && mesh.material) {
-              mesh.material.opacity = Math.min(1, ratio * 1.4);
-            }
-          });
         }
 
-        // 5. Phase 3+: BIG Centered Hero 3D Frame with Pinch-Zoom, 360° Rotate, Flip & 90° Fullscreen
+        // Update 3D burst particles (active in Phase 1 charge sparks + Phase 2 explosion)
+        burstParticles.forEach((p) => {
+          if (p.life <= 0) return;
+          p.life -= dt;
+          if (p.life <= 0) {
+            p.mesh.visible = false;
+            return;
+          }
+          p.vy -= 2.25 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.z += p.vz * dt;
+          p.mesh.position.set(p.x, p.y, p.z);
+          p.mesh.rotation.x += p.spinX * dt;
+          p.mesh.rotation.y += p.spinY * dt;
+
+          const ratio = Math.max(0, p.life / p.maxLife);
+          const s = p.baseRadius * (0.55 + ratio * 0.75);
+          p.mesh.scale.set(s, s, s);
+          p.mesh.material.opacity = Math.min(1, ratio * 1.4);
+        });
+
+        // Update 3D fireworks particles
+        fireworkParticles.forEach((p) => {
+          if (p.life <= 0) return;
+          p.life -= dt;
+          if (p.life <= 0) {
+            p.mesh.visible = false;
+            return;
+          }
+          p.vx *= Math.exp(-1.5 * dt);
+          p.vz *= Math.exp(-1.5 * dt);
+          p.vy -= 1.05 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.z += p.vz * dt;
+          p.mesh.position.set(p.x, p.y, p.z);
+          p.mesh.rotation.z += 3.5 * dt;
+
+          const ratio = Math.max(0, p.life / p.maxLife);
+          const s = (0.35 + ratio * 0.95) * (1 + state.beatEnergy * 0.18);
+          p.mesh.scale.set(s, s, 1);
+          p.mesh.material.opacity = Math.min(1, ratio * 1.5);
+        });
+
+        // 5. Phase 3+: BIG Centered 4-Layer Pop-Out Diorama, Holo Sheen, Mystery Peel & Gyro Parallax
         if (state.phase >= 3) {
           state.cardElapsed += dt;
-          const riseT = Math.min(1, state.cardElapsed / 0.75);
+          const riseT = Math.min(1, state.cardElapsed / 0.78);
           const riseEase = easeOutBack(riseT);
 
-          // Rises from inside the box up to dead center (y = 0.02) so zooming stays perfectly centered!
           const bob = (state.currentZoom <= 1.25 && !state.dragging && !state.pinching)
             ? Math.sin(state.cardElapsed * 1.8) * 0.016
             : 0;
@@ -745,7 +1043,6 @@
           dom.giftCardRig.object3D.scale.set(finalCardScale, finalCardScale, finalCardScale);
 
           if (state.flipAnimTargetY !== null) {
-            // Smooth programmatic 180° flip animation
             const diff = state.flipAnimTargetY - state.cardRotY;
             state.cardRotY += diff * (1 - Math.exp(-9.5 * dt));
             state.cardRotX += (0 - state.cardRotX) * (1 - Math.exp(-7 * dt));
@@ -755,12 +1052,12 @@
             }
           } else if (!state.dragging && !state.pinching) {
             if (!state.userInteracted) {
-              // Gentle front-facing luxury showcase sway so the photo is immediately clear & upright!
-              const targetSwayY = Math.sin(state.cardElapsed * 1.25) * 0.11;
+              // Graceful 3D parallax showcase sway (±11°) so the 4 depth layers gleam immediately!
+              const targetSwayY = Math.sin(state.cardElapsed * 1.35) * 0.19;
+              const targetSwayX = Math.cos(state.cardElapsed * 0.95) * 0.05;
               state.cardRotY += (targetSwayY - state.cardRotY) * (1 - Math.exp(-4.5 * dt));
-              state.cardRotX += (0.02 - state.cardRotX) * (1 - Math.exp(-4.5 * dt));
+              state.cardRotX += (targetSwayX - state.cardRotX) * (1 - Math.exp(-4.5 * dt));
             } else {
-              // Smooth manual swipe inertia — stays where the user turns it!
               state.cardRotY += state.cardVelY * dt;
               state.cardVelY *= Math.exp(-4.2 * dt);
               state.cardRotX += state.cardVelX * dt;
@@ -769,12 +1066,57 @@
           }
           state.cardRotX = Math.max(-0.85, Math.min(0.85, state.cardRotX));
 
-          // Euler 'XYZ' applies local Z roll first (e.g. 90° fullscreen), then screen Y yaw, then X pitch
-          cardEuler.set(state.cardRotX, state.cardRotY, state.cardRollZ, 'XYZ');
+          // Blend subtle gyroscope tilt for living 3D spatial hologram depth
+          const effectiveRotX = Math.max(-0.92, Math.min(0.92, state.cardRotX + state.gyroX));
+          const effectiveRotY = state.cardRotY + state.gyroY;
+
+          cardEuler.set(effectiveRotX, effectiveRotY, state.cardRollZ, 'XYZ');
           dom.giftCardRig.object3D.quaternion.setFromEuler(cardEuler);
 
-          // Keep floating 3D plaque hidden in Free AR mode (crisp HTML prize banner is at top)
-          dom.thaiPlaque.setAttribute('visible', 'false');
+          // Update animated Holographic Foil Shimmer across Lotus's 500 card (~24fps throttled)
+          if (state.usePopoutLayers && textures && textures.updateHoloShimmer && (time - state.lastHoloDrawTime > 42)) {
+            state.lastHoloDrawTime = time;
+            const facingFront = Math.cos(effectiveRotY) > 0.1;
+            if (facingFront && !state.mysteryActive) {
+              const sweep = ((tSec * 0.36 + effectiveRotY * 0.75 + effectiveRotX * 0.4) % 1 + 1) % 1;
+              const intensity = 0.58 + state.beatEnergy * 0.42;
+              textures.updateHoloShimmer(sweep, intensity);
+            } else {
+              textures.updateHoloShimmer(0.5, 0);
+            }
+          }
+
+          // Animate Golden Mystery Seal peel-away dissolution
+          if (state.mysteryPeeling) {
+            state.mysteryPeelT += dt / 0.52;
+            const pt = Math.min(1, state.mysteryPeelT);
+            const e = easeOutCubic(pt);
+            const s = 1 + e * 0.24;
+            dom.layerMystery.object3D.scale.set(s, s, 1);
+            dom.layerMystery.object3D.position.set(0, 0.08 * e, 0.172 + 0.09 * e);
+            const mesh = dom.layerMystery.getObject3D('mesh');
+            if (mesh && mesh.material) {
+              mesh.material.opacity = Math.max(0, 1 - e);
+            }
+            if (pt >= 1) {
+              state.mysteryPeeling = false;
+              dom.layerMystery.setAttribute('visible', 'false');
+            }
+          } else if (state.mysteryActive) {
+            // Subtle beckoning shimmer pulse on the mystery golden seal
+            const pulse = 1 + Math.sin(tSec * 4.2) * 0.015 + state.beatEnergy * 0.012;
+            dom.layerMystery.object3D.scale.set(pulse, pulse, 1);
+          }
+
+          // Update gentle floating 3D ambient sparkles (audio-reactive twinkle!)
+          ambientSparkles.forEach((sp) => {
+            const yLoop = (((sp.baseY + tSec * sp.speed + 0.7) % 1.45) - 0.72);
+            const xSway = sp.baseX + Math.sin(tSec * 1.4 + sp.phase) * sp.drift;
+            sp.mesh.position.set(xSway, yLoop, sp.baseZ);
+            sp.mesh.rotation.z = tSec * 0.9 + sp.phase;
+            const twinkle = 0.28 + 0.48 * Math.abs(Math.sin(tSec * 2.6 + sp.phase)) + state.beatEnergy * 0.24;
+            sp.mesh.material.opacity = Math.min(0.95, twinkle);
+          });
         }
       }
     });
@@ -783,47 +1125,114 @@
   /* ========================================================================
      4. Confetti Burst (canvas-confetti)
      ======================================================================== */
-  function fireNewYearConfetti() {
+  function fireCelebrationConfetti(count = 72) {
     if (typeof window.confetti !== 'function') return;
-
     const colors = ['#00d2b4', '#f5c542', '#ffe694', '#ffffff', '#00a896'];
     try {
       window.confetti({
-        particleCount: 75,
+        particleCount: count,
         spread: 76,
         startVelocity: 42,
-        origin: { x: 0.5, y: 0.58 },
+        origin: { x: 0.5, y: 0.56 },
         colors,
         zIndex: 35,
         disableForReducedMotion: false
       });
 
-      scheduleTimer(() => {
-        window.confetti({
-          particleCount: 42,
-          angle: 60,
-          spread: 58,
-          origin: { x: 0.08, y: 0.65 },
-          colors,
-          zIndex: 35
-        });
-        window.confetti({
-          particleCount: 42,
-          angle: 120,
-          spread: 58,
-          origin: { x: 0.92, y: 0.65 },
-          colors,
-          zIndex: 35
-        });
-      }, 320);
+      if (count >= 65) {
+        scheduleTimer(() => {
+          window.confetti({
+            particleCount: 40,
+            angle: 60,
+            spread: 58,
+            origin: { x: 0.08, y: 0.65 },
+            colors,
+            zIndex: 35
+          });
+          window.confetti({
+            particleCount: 40,
+            angle: 120,
+            spread: 58,
+            origin: { x: 0.92, y: 0.65 },
+            colors,
+            zIndex: 35
+          });
+        }, 300);
+      }
     } catch (_) {
-      // Safe guard if canvas-confetti fails
+      // Safe guard
     }
   }
 
   /* ========================================================================
-     5. 4-Phase Reveal State Machine (Brief Anchor -> Free Full-Screen AR)
+     5. Interactive Reveal State Machine
      ======================================================================== */
+  function updateChargeUI() {
+    dom.chargeDots.forEach((dot, idx) => {
+      dot.classList.toggle('lit', idx < state.boxCharge);
+    });
+    if (state.boxCharge === 0) {
+      dom.tapOpenBtn.textContent = 'แตะหรือเขย่ากล่องเพื่อเปิด (0/3)';
+    } else if (state.boxCharge === 1) {
+      dom.tapOpenBtn.textContent = 'แตะอีกครั้ง! แสงกำลังพุ่งออก (1/3)';
+    } else {
+      dom.tapOpenBtn.textContent = 'อีกนิดเดียว! แตะเปิดเลย (2/3)';
+    }
+  }
+
+  function spawnMiniChargeSparks() {
+    for (let i = 0; i < 8; i++) {
+      const p = burstParticles[i % burstParticles.length];
+      if (!p) continue;
+      p.x = (Math.random() - 0.5) * 0.24;
+      p.y = 0.08;
+      p.z = (Math.random() - 0.5) * 0.24;
+      const angle = Math.random() * Math.PI * 2;
+      const hSpeed = 0.35 + Math.random() * 0.55;
+      p.vx = Math.cos(angle) * hSpeed;
+      p.vy = 0.85 + Math.random() * 0.75;
+      p.vz = Math.sin(angle) * hSpeed;
+      p.life = 0.65 + Math.random() * 0.35;
+      p.maxLife = p.life;
+      p.mesh.position.set(p.x, p.y, p.z);
+      p.mesh.visible = true;
+    }
+  }
+
+  function chargeGiftBox() {
+    if (state.phase !== 1) return;
+    audio.ensureRunning();
+    state.boxCharge += 1;
+    state.boxBounceImpulse = 1.0;
+    updateChargeUI();
+
+    if (state.boxCharge >= MAX_CHARGE) {
+      triggerPhase2Open();
+    } else {
+      audio.playBoxCharge(state.boxCharge);
+      spawnMiniChargeSparks();
+    }
+  }
+
+  function peelMysteryVeil() {
+    if (!state.mysteryActive || state.mysteryPeeling) return;
+    state.mysteryActive = false;
+    state.mysteryPeeling = true;
+    state.mysteryPeelT = 0;
+
+    dom.mysteryPill.classList.add('hidden');
+    dom.swipePill.classList.remove('hidden');
+
+    // Reveal the real Lotus's 500 THB prize headline dramatically!
+    const cfg = window.GIFT_CONFIG || {};
+    dom.bannerLead.textContent = cfg.bannerLead || 'ยินดีด้วย! คุณได้รับ';
+    dom.bannerPrize.textContent = cfg.bannerPrize || 'บัตรของขวัญโลตัส มูลค่า 500 บาท';
+
+    audio.ensureRunning();
+    audio.playMysteryPeel();
+    launchFireworkShow(2, false);
+  }
+
   function resetViewTransform(withSound = false) {
     state.userInteracted = true;
     state.flipAnimTargetY = null;
@@ -835,7 +1244,6 @@
     state.isRotated90 = false;
     state.targetRollZ = 0;
 
-    // Smoothly turn back to face straight front (nearest multiple of 2π)
     const nearestFront = Math.round(state.cardRotY / (Math.PI * 2)) * Math.PI * 2;
     state.flipAnimTargetY = nearestFront;
 
@@ -846,13 +1254,18 @@
   function reset3DObjects() {
     clearScheduledTimers();
     state.phase1Elapsed = 0;
+    state.boxCharge = 0;
+    state.boxBounceImpulse = 0;
     state.lastWobbleTickStep = -1;
     state.burstElapsed = 0;
     state.cardElapsed = 0;
+    state.mysteryActive = false;
+    state.mysteryPeeling = false;
+    state.mysteryPeelT = 0;
     state.dragging = false;
     state.pinching = false;
     state.userInteracted = false;
-    state.cardRotY = 0; // Faces straight forward clearly on reveal!
+    state.cardRotY = 0;
     state.cardRotX = 0.02;
     state.cardRollZ = 0;
     state.targetRollZ = 0;
@@ -868,9 +1281,14 @@
     state.isRotated90 = false;
 
     dom.autoOpenFill.style.width = '0%';
+    updateChargeUI();
+
     dom.giftBoxRoot.object3D.position.set(0, 0, 0);
     dom.giftBoxRoot.object3D.rotation.set(0, 0, 0);
     dom.giftBoxRoot.object3D.scale.set(0.001, 0.001, 0.001);
+
+    dom.boxLightRays.setAttribute('visible', 'false');
+    dom.boxLightRays.object3D.scale.set(0.8, 0.01, 0.8);
 
     dom.auraFloor.object3D.position.set(0, 0.01, 0);
     dom.auraFloor.object3D.scale.set(1, 1, 1);
@@ -889,16 +1307,26 @@
     dom.giftCardRig.object3D.rotation.set(0, 0, 0);
     dom.giftCardRig.object3D.scale.set(0.001, 0.001, 0.001);
 
-    dom.thaiPlaque.setAttribute('visible', 'false');
-    dom.thaiPlaque.object3D.scale.set(0.001, 0.001, 0.001);
+    dom.layerMystery.setAttribute('visible', 'false');
+    dom.layerMystery.object3D.position.set(0, 0, 0.172);
+    dom.layerMystery.object3D.scale.set(1, 1, 1);
+    const mMesh = dom.layerMystery.getObject3D('mesh');
+    if (mMesh && mMesh.material) mMesh.material.opacity = 1;
 
-    particles.forEach((p) => {
+    burstParticles.forEach((p) => {
       p.life = 0;
-      p.el.setAttribute('visible', 'false');
+      p.mesh.visible = false;
     });
+    fireworkParticles.forEach((p) => {
+      p.life = 0;
+      p.mesh.visible = false;
+    });
+
+    dom.ambientSparkles.setAttribute('visible', 'false');
 
     // Reset HUD transitions
     dom.prizeBanner.classList.remove('visible', 'compact');
+    dom.mysteryPill.classList.add('hidden');
     dom.swipePill.classList.add('hidden');
     dom.lockPill.classList.add('hidden');
     if (dom.viewControls) dom.viewControls.classList.remove('visible');
@@ -907,55 +1335,39 @@
     dom.revealHud.classList.add('hidden');
   }
 
-  function detachToFreeAR() {
-    state.freeMode = true;
-    if (state.mode === 'ar') {
-      state.stageAttach = 'camera-float';
-    }
-    updateLockPillVisibility();
-  }
-
-  function startPhase1() {
+  function startPhase1(fromMagicKey = false) {
     reset3DObjects();
     state.phase = 1;
+    state.freeMode = true;
+    state.stageAttach = state.mode === 'camera' ? 'camera-float' : 'studio';
 
     dom.scanningHud.classList.add('hidden');
     dom.phase1Hud.classList.remove('hidden');
     dom.touchStage.classList.remove('hidden');
-
-    const popoutMode = getARPopoutMode();
-    if (state.mode === 'ar') {
-      // Option B ('brief-anchor'): anchor upright & large on A6 card briefly during Phase 1-2
-      // Option A ('instant-popout'): fly straight out to center-screen immediately!
-      if (popoutMode === 'brief-anchor' && state.targetVisible) {
-        state.freeMode = false;
-        state.stageAttach = 'ar';
-      } else {
-        state.freeMode = true;
-        state.stageAttach = 'camera-float';
-      }
-    } else {
-      state.freeMode = true;
-      state.stageAttach = 'studio';
-    }
-
     dom.giftStage.setAttribute('visible', 'true');
-    // Start or keep continuous luxury festive music gently playing
+
     audio.ensureRunning();
     audio.startBGM(0.45);
-    audio.playBoxAppear();
+    if (fromMagicKey) {
+      triggerMagicPortalAtCard();
+      audio.playPortalUnlock();
+    } else {
+      audio.playBoxAppear();
+    }
   }
 
   function triggerPhase2Open() {
     if (state.phase !== 1) return;
     state.phase = 2;
     state.burstElapsed = 0;
+    state.boxCharge = MAX_CHARGE;
+    updateChargeUI();
 
     dom.phase1Hud.classList.add('hidden');
     audio.ensureRunning();
 
-    // Launch 3D star particles
-    particles.forEach((p) => {
+    // Launch 3D star burst particles
+    burstParticles.forEach((p) => {
       p.x = (Math.random() - 0.5) * 0.14;
       p.y = 0.02;
       p.z = (Math.random() - 0.5) * 0.14;
@@ -964,15 +1376,16 @@
       p.vx = Math.cos(angle) * hSpeed;
       p.vy = 1.2 + Math.random() * 1.15;
       p.vz = Math.sin(angle) * hSpeed;
+      p.maxLife = 1.15 + Math.random() * 0.65;
       p.life = p.maxLife;
-      p.el.object3D.position.set(p.x, p.y, p.z);
-      p.el.setAttribute('visible', 'true');
+      p.mesh.position.set(p.x, p.y, p.z);
+      p.mesh.visible = true;
     });
 
     audio.playOpenFanfare();
-    fireNewYearConfetti();
+    fireCelebrationConfetti(75);
+    launchFireworkShow(2, false);
 
-    // Advance to Phase 3 (Big 3D Photo Reveal & Free Full-Screen AR Detach)
     scheduleTimer(startPhase3Card, 480);
   }
 
@@ -980,23 +1393,57 @@
     if (state.phase < 2) return;
     state.phase = 3;
     state.cardElapsed = 0;
+    state.freeMode = true;
+    if (state.mode === 'camera') {
+      state.stageAttach = 'camera-float';
+    }
 
-    // One-way smooth glide from A6 card -> BIG Free Floating AR over live camera!
-    detachToFreeAR();
-
+    configureCardModeVisuals();
     dom.giftCardRig.setAttribute('visible', 'true');
-    dom.thaiPlaque.setAttribute('visible', 'false');
+    dom.ambientSparkles.setAttribute('visible', 'true');
     dom.revealHud.classList.remove('hidden');
 
-    // Slight frame delay so CSS transitions animate cleanly
+    const cfg = window.GIFT_CONFIG || {};
+    const useMystery = state.usePopoutLayers && isMysteryEnabled();
+
+    if (useMystery) {
+      state.mysteryActive = true;
+      state.mysteryPeeling = false;
+      state.mysteryPeelT = 0;
+      dom.layerMystery.setAttribute('visible', 'true');
+      dom.layerMystery.object3D.position.set(0, 0, 0.172);
+      dom.layerMystery.object3D.scale.set(1, 1, 1);
+      const mMesh = dom.layerMystery.getObject3D('mesh');
+      if (mMesh && mMesh.material) mMesh.material.opacity = 1;
+
+      // Tease mystery before peeling so revealing 500 feels magical!
+      dom.bannerLead.textContent = 'คุณได้รับของขวัญปีใหม่สุดพิเศษ';
+      dom.bannerPrize.textContent = 'แตะที่บัตรสีทองเพื่อเปิดลุ้นรางวัล ✨';
+
+      // Auto-peel gracefully if user just watches without tapping
+      scheduleTimer(() => {
+        if (state.mysteryActive) peelMysteryVeil();
+      }, MYSTERY_AUTO_PEEL_MS);
+    } else {
+      state.mysteryActive = false;
+      dom.layerMystery.setAttribute('visible', 'false');
+      dom.bannerLead.textContent = cfg.bannerLead || 'ยินดีด้วย! คุณได้รับ';
+      dom.bannerPrize.textContent = cfg.bannerPrize || 'บัตรของขวัญโลตัส มูลค่า 500 บาท';
+    }
+
     requestAnimationFrame(() => {
       dom.prizeBanner.classList.add('visible');
-      dom.swipePill.classList.remove('hidden');
+      if (useMystery) {
+        dom.mysteryPill.classList.remove('hidden');
+        dom.swipePill.classList.add('hidden');
+      } else {
+        dom.mysteryPill.classList.add('hidden');
+        dom.swipePill.classList.remove('hidden');
+      }
       updateLockPillVisibility();
       updateBannerCompactUI();
     });
 
-    // Reveal interactive zoom/flip/90° toolbar & Replay/Mute controls promptly
     scheduleTimer(startPhase4Controls, 550);
   }
 
@@ -1008,7 +1455,7 @@
   }
 
   function updateLockPillVisibility() {
-    if (state.mode === 'ar' && state.stageAttach === 'camera-float' && state.phase >= 2) {
+    if (state.mode === 'camera' && state.stageAttach === 'camera-float' && state.phase >= 2) {
       dom.lockPill.classList.remove('hidden');
     } else {
       dom.lockPill.classList.add('hidden');
@@ -1016,7 +1463,54 @@
   }
 
   /* ========================================================================
-     6. Multi-Touch Controls (1-Finger 360° Rotate, 2-Finger Pinch/Twist/Pan, Double-Tap)
+     6. Gyroscope Parallax & Phone Shake Detection (Graceful iOS/Android)
+     ======================================================================== */
+  function attachMotionSensors() {
+    // Subtle 3D Gyroscope parallax on tilt
+    window.addEventListener('deviceorientation', (e) => {
+      if (state.phase < 3 || state.dragging || state.pinching) return;
+      if (typeof e.gamma !== 'number' || typeof e.beta !== 'number') return;
+
+      if (state.gyroBaseBeta === null) {
+        state.gyroBaseBeta = e.beta;
+      }
+      const dGamma = Math.max(-35, Math.min(35, e.gamma));
+      const dBeta = Math.max(-25, Math.min(25, e.beta - state.gyroBaseBeta));
+
+      state.gyroTargetY = (dGamma / 35) * 0.24;
+      state.gyroTargetX = (dBeta / 25) * 0.14;
+    });
+
+    // Shake phone in Phase 1 to charge & open gift box!
+    window.addEventListener('devicemotion', (e) => {
+      if (state.phase !== 1) return;
+      const acc = e.accelerationIncludingGravity || e.acceleration;
+      if (!acc) return;
+      const mag = Math.hypot(acc.x || 0, acc.y || 0, acc.z || 0);
+      const now = performance.now();
+      // Earth gravity is ~9.8; crisp shake exceeds ~19.5 m/s²
+      if (mag > 19.5 && now - state.lastShakeTime > 420) {
+        state.lastShakeTime = now;
+        chargeGiftBox();
+      }
+    });
+  }
+
+  function requestMotionPermissionsIfSupported() {
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().catch(() => {});
+      }
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        DeviceMotionEvent.requestPermission().catch(() => {});
+      }
+    } catch (_) {
+      // Safe ignore on unsupported browsers
+    }
+  }
+
+  /* ========================================================================
+     7. Multi-Touch Controls (Tap Charge / Peel Mystery / 360° Rotate / Pinch / Twist / Pan)
      ======================================================================== */
   function setupTouchControls() {
     const stage = dom.touchStage;
@@ -1042,7 +1536,7 @@
       audio.ensureRunning();
 
       if (state.phase === 1) {
-        triggerPhase2Open();
+        chargeGiftBox();
         return;
       }
       if (state.phase < 3) return;
@@ -1072,6 +1566,7 @@
         state.pinching = true;
         state.userInteracted = true;
         singleDrag.moved = true;
+        if (state.mysteryActive) peelMysteryVeil();
         const m = getTwoPointerMetrics();
         pinchState.dist = m.dist;
         pinchState.angle = m.angle;
@@ -1093,6 +1588,8 @@
         if (!singleDrag.moved && Math.hypot(e.clientX - singleDrag.downX, e.clientY - singleDrag.downY) > 6) {
           singleDrag.moved = true;
           state.userInteracted = true;
+          // Swiping across the mystery foil also peels it cleanly!
+          if (state.mysteryActive) peelMysteryVeil();
         }
 
         state.cardRotY += dx * 0.011;
@@ -1102,22 +1599,18 @@
       } else if (activePointers.size >= 2) {
         const m = getTwoPointerMetrics();
         if (pinchState.dist > 8 && m.dist > 8) {
-          // 1. Pinch-to-zoom
           const ratio = m.dist / pinchState.dist;
           state.targetZoom = Math.max(MIN_ZOOM, Math.min(getMaxZoom(), state.targetZoom * ratio));
 
-          // 2. Two-finger twist (rotate in screen plane)
           let dAngle = m.angle - pinchState.angle;
           if (dAngle > Math.PI) dAngle -= Math.PI * 2;
           if (dAngle < -Math.PI) dAngle += Math.PI * 2;
           state.targetRollZ -= dAngle;
 
-          // Keep 90° button highlight synced if user manually twists away
           const diff90 = state.targetRollZ - (-Math.PI / 2);
           const distFromNeg90 = Math.abs(Math.atan2(Math.sin(diff90), Math.cos(diff90)));
           state.isRotated90 = distFromNeg90 < 0.35;
 
-          // 3. Two-finger pan (reposition while zoomed)
           const { visW, visH } = getFrustumSizeAt(getFloatDist());
           const sw = Math.max(1, window.innerWidth);
           const sh = Math.max(1, window.innerHeight);
@@ -1142,34 +1635,37 @@
         performance.now() - singleDrag.downTime < 280;
 
       if (wasSingleTap) {
-        const now = performance.now();
-        const isDoubleTap =
-          now - state.lastTapTime < 340 &&
-          Math.hypot(e.clientX - state.lastTapX, e.clientY - state.lastTapY) < 44;
-
-        if (isDoubleTap) {
-          state.userInteracted = true;
-          if (state.targetZoom > 1.22) {
-            state.targetZoom = 1.0;
-            state.targetPanX = 0;
-            state.targetPanY = 0;
-          } else {
-            state.targetZoom = Math.min(getMaxZoom(), 1.65);
-          }
-          audio.playButtonClick();
-          updateBannerCompactUI();
-          state.lastTapTime = 0;
+        if (state.mysteryActive) {
+          peelMysteryVeil();
         } else {
-          state.lastTapTime = now;
-          state.lastTapX = e.clientX;
-          state.lastTapY = e.clientY;
+          const now = performance.now();
+          const isDoubleTap =
+            now - state.lastTapTime < 340 &&
+            Math.hypot(e.clientX - state.lastTapX, e.clientY - state.lastTapY) < 44;
+
+          if (isDoubleTap) {
+            state.userInteracted = true;
+            if (state.targetZoom > 1.22) {
+              state.targetZoom = 1.0;
+              state.targetPanX = 0;
+              state.targetPanY = 0;
+            } else {
+              state.targetZoom = Math.min(getMaxZoom(), 1.65);
+            }
+            audio.playButtonClick();
+            updateBannerCompactUI();
+            state.lastTapTime = 0;
+          } else {
+            state.lastTapTime = now;
+            state.lastTapX = e.clientX;
+            state.lastTapY = e.clientY;
+          }
         }
       }
 
       activePointers.delete(e.pointerId);
 
       if (activePointers.size === 1) {
-        // Seamlessly transition remaining finger to drag without jump
         const remaining = Array.from(activePointers.values())[0];
         singleDrag.lastX = remaining.x;
         singleDrag.lastY = remaining.y;
@@ -1187,7 +1683,6 @@
     stage.addEventListener('pointerup', endPointer);
     stage.addEventListener('pointercancel', endPointer);
 
-    // Desktop mouse wheel zoom support
     stage.addEventListener(
       'wheel',
       (e) => {
@@ -1203,7 +1698,146 @@
   }
 
   /* ========================================================================
-     7. MindAR Lifecycle, Pre-flight Target Check & Fallback Studio Mode
+     8. Photo Snapshot & Share Composer (Live Camera + 3D Scene + Luxury Frame)
+     ======================================================================== */
+  async function capturePhotoSnapshot() {
+    audio.ensureRunning();
+    audio.playCameraShutter();
+
+    // Quick camera shutter flash animation
+    dom.shutterFlash.classList.add('flash');
+    setTimeout(() => dom.shutterFlash.classList.remove('flash'), 120);
+
+    try {
+      // Force one fresh WebGL render right before reading pixels
+      if (dom.scene && dom.scene.renderer && dom.scene.object3D && dom.scene.camera) {
+        dom.scene.renderer.render(dom.scene.object3D, dom.scene.camera);
+      }
+
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const vw = Math.max(320, window.innerWidth || 390);
+      const vh = Math.max(480, window.innerHeight || 844);
+      const outW = Math.round(vw * dpr);
+      const outH = Math.round(vh * dpr);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext('2d');
+
+      // 1. Draw live camera <video> (cover-cropped 1:1 with viewport) OR velvet emerald studio backdrop
+      const videoEl = state.mode === 'camera' ? document.querySelector('video') : null;
+      if (videoEl && videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+        const vidAspect = videoEl.videoWidth / videoEl.videoHeight;
+        const viewAspect = outW / outH;
+        let dw, dh, dx, dy;
+        if (vidAspect > viewAspect) {
+          dh = outH;
+          dw = dh * vidAspect;
+          dx = (outW - dw) / 2;
+          dy = 0;
+        } else {
+          dw = outW;
+          dh = dw / vidAspect;
+          dx = 0;
+          dy = (outH - dh) / 2;
+        }
+        ctx.drawImage(videoEl, dx, dy, dw, dh);
+      } else {
+        const bg = ctx.createLinearGradient(0, 0, outW * 0.2, outH);
+        bg.addColorStop(0, '#042e29');
+        bg.addColorStop(0.55, '#021b18');
+        bg.addColorStop(1, '#010e0c');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, outW, outH);
+      }
+
+      // 2. Draw 3D WebGL canvas right over the live camera
+      const glCanvas = dom.scene && dom.scene.canvas;
+      if (glCanvas) {
+        ctx.drawImage(glCanvas, 0, 0, outW, outH);
+      }
+
+      // 3. Draw luxury champagne-gold souvenir frame & New Year 2027 caption
+      const pad = Math.round(24 * dpr);
+      ctx.strokeStyle = 'rgba(242, 207, 120, 0.72)';
+      ctx.lineWidth = Math.max(2, Math.round(2.5 * dpr));
+      ctx.strokeRect(pad, pad, outW - pad * 2, outH - pad * 2);
+
+      // Top & bottom subtle gradient vignettes for legible typography
+      const topGrad = ctx.createLinearGradient(0, 0, 0, Math.round(115 * dpr));
+      topGrad.addColorStop(0, 'rgba(1, 18, 16, 0.74)');
+      topGrad.addColorStop(1, 'rgba(1, 18, 16, 0)');
+      ctx.fillStyle = topGrad;
+      ctx.fillRect(0, 0, outW, Math.round(115 * dpr));
+
+      const botGrad = ctx.createLinearGradient(0, outH - Math.round(135 * dpr), 0, outH);
+      botGrad.addColorStop(0, 'rgba(1, 18, 16, 0)');
+      botGrad.addColorStop(1, 'rgba(1, 18, 16, 0.82)');
+      ctx.fillStyle = botGrad;
+      ctx.fillRect(0, outH - Math.round(135 * dpr), outW, Math.round(135 * dpr));
+
+      const cfg = window.GIFT_CONFIG || {};
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      ctx.fillStyle = '#fff3c4';
+      ctx.font = `700 ${Math.round(14 * dpr)}px "Cormorant Garamond", Georgia, serif`;
+      ctx.fillText(cfg.bannerEyebrow || 'HAPPY NEW YEAR 2027', outW / 2, Math.round(52 * dpr));
+
+      ctx.fillStyle = '#a4fff0';
+      ctx.font = `700 ${Math.round(17 * dpr)}px "Prompt", sans-serif`;
+      ctx.fillText(cfg.bannerPrize || 'บัตรของขวัญโลตัส มูลค่า 500 บาท', outW / 2, outH - Math.round(74 * dpr));
+
+      ctx.fillStyle = 'rgba(255, 244, 204, 0.9)';
+      ctx.font = `500 ${Math.round(12.5 * dpr)}px "Prompt", sans-serif`;
+      ctx.fillText(cfg.snapshotCaption || 'สวัสดีปีใหม่ ๒๕๗๐ • HAPPY NEW YEAR 2027', outW / 2, outH - Math.round(46 * dpr));
+
+      const dataUrl = canvas.toDataURL('image/png');
+      state.snapshotUrl = dataUrl;
+      state.snapshotBlob = null;
+
+      dom.snapshotPreviewImg.src = dataUrl;
+      dom.snapshotModal.classList.remove('hidden');
+
+      state.snapshotBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    } catch (_) {
+      showToast('ไม่สามารถบันทึกภาพได้ในขณะนี้ ลองจับภาพหน้าจอแทนได้เลยครับ', 3200);
+    }
+  }
+
+  function downloadSnapshotFile() {
+    if (!state.snapshotUrl) return;
+    const a = document.createElement('a');
+    a.href = state.snapshotUrl;
+    a.download = 'happy-new-year-2027-gift.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast('บันทึกรูปลงเครื่องเรียบร้อยแล้ว', 2600);
+  }
+
+  async function shareOrSaveSnapshot() {
+    try {
+      if (state.snapshotBlob && navigator.share && navigator.canShare) {
+        const file = new File([state.snapshotBlob], 'happy-new-year-2027-gift.png', { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: 'ของขวัญปีใหม่ 2027',
+            text: 'สวัสดีปีใหม่ ๒๕๗๐'
+          });
+          return;
+        }
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+    downloadSnapshotFile();
+  }
+
+  /* ========================================================================
+     9. Camera Lifecycle, Pre-flight Target Check & Fallback Studio Mode
      ======================================================================== */
   async function checkTargetsMindAvailable() {
     try {
@@ -1217,7 +1851,7 @@
     }
   }
 
-  function stopMindARIfRunning() {
+  function stopCameraTrackerIfRunning() {
     if (!state.arStarted) return;
     try {
       const arSystem = dom.scene.systems && dom.scene.systems['mindar-image-system'];
@@ -1231,7 +1865,7 @@
   }
 
   async function enterStudioFallbackMode(reasonToast) {
-    stopMindARIfRunning();
+    stopCameraTrackerIfRunning();
     state.mode = 'studio';
     state.stageAttach = 'studio';
     state.freeMode = true;
@@ -1241,20 +1875,19 @@
     dom.studioBackdrop.classList.remove('hidden');
 
     if (reasonToast) {
-      showToast(reasonToast, 3800);
+      showToast(reasonToast, 3600);
     }
 
     await initTextures();
-    startPhase1();
+    startPhase1(false);
   }
 
-  async function startARCameraMode() {
+  async function startLiveCameraMode() {
     dom.startBtn.disabled = true;
     dom.startBtn.textContent = 'กำลังเตรียมกล้อง...';
 
     await initTextures();
 
-    // Check browser mediaDevices support (requires HTTPS on iOS/Android)
     const hasCameraApi = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     if (!hasCameraApi) {
       dom.startBtn.disabled = false;
@@ -1263,7 +1896,6 @@
       return;
     }
 
-    // Pre-flight check for assets/targets.mind so web never crashes before deployment setup
     const hasTargetFile = await checkTargetsMindAvailable();
     if (!hasTargetFile) {
       dom.startBtn.disabled = false;
@@ -1281,7 +1913,7 @@
     }
 
     try {
-      state.mode = 'ar';
+      state.mode = 'camera';
       dom.landingScreen.classList.add('hidden');
       dom.studioBackdrop.classList.add('hidden');
       dom.scanningHud.classList.remove('hidden');
@@ -1299,7 +1931,7 @@
   }
 
   /* ========================================================================
-     8. Scene & UI Event Wiring
+     10. Scene & UI Event Wiring
      ======================================================================== */
   function attachSceneEvents() {
     registerSmartAnimatorComponent();
@@ -1308,12 +1940,8 @@
       if (!dom.giftStage.hasAttribute('gift-stage-controller')) {
         dom.giftStage.setAttribute('gift-stage-controller', '');
       }
-      if (dom.giftStage && dom.giftStage.object3D) {
-        dom.giftStage.object3D.traverse((obj) => {
-          obj.frustumCulled = false;
-        });
-      }
-      // Pre-warm canvas textures right after fonts load so reveal has zero lag
+      disableFrustumCulling(dom.giftStage);
+      disableFrustumCulling(dom.portalGroup);
       initTextures().catch(() => {});
     };
 
@@ -1323,46 +1951,40 @@
       dom.scene.addEventListener('loaded', onSceneLoaded, { once: true });
     }
 
-    // Ensure music keeps running cleanly right after MindAR camera initializes on iOS Safari
     dom.scene.addEventListener('arReady', () => {
       audio.ensureRunning();
     });
 
-    // MindAR error event -> gracefully fall back to 3D mode
     dom.scene.addEventListener('arError', () => {
-      if (state.mode === 'ar' && state.phase === 0) {
-        enterStudioFallbackMode('เปิดกล้องไม่สำเร็จ — สลับเข้าโหมด 3D สำรองให้แล้วครับ');
+      if (state.mode === 'camera' && state.phase === 0) {
+        enterStudioFallbackMode('เปิดกล้องไม่สำเร็จ — สลับเข้าโหมดของขวัญสำรองให้แล้วครับ');
       }
     });
 
-    // MindAR Target Found -> Start Phase 1 (Option B brief upright anchor or Option A instant pop-out)
-    // Once detached into Free AR Mode (state.freeMode === true), NEVER shrink back onto tiny A6 card!
+    // Printed A6 Card = Magic Key! One scan unlocks the golden portal & launches full-screen gift!
     dom.arTarget.addEventListener('targetFound', () => {
-      if (state.mode !== 'ar') return;
+      if (state.mode !== 'camera') return;
       state.targetVisible = true;
       audio.ensureRunning();
 
       if (state.phase === 0) {
-        startPhase1();
-      } else if (!state.freeMode && state.phase <= 2) {
-        state.stageAttach = 'ar';
-        dom.giftStage.setAttribute('visible', 'true');
-        updateLockPillVisibility();
+        startPhase1(true);
       }
     });
 
-    // MindAR Target Lost -> Seamless Free AR Float! Never disappear, never stall, music keeps playing!
+    // Moving away from the A6 card NEVER hides the gift or stops the music!
     dom.arTarget.addEventListener('targetLost', () => {
-      if (state.mode !== 'ar') return;
+      if (state.mode !== 'camera') return;
       state.targetVisible = false;
       audio.ensureRunning();
-
-      if (state.phase >= 1) {
-        detachToFreeAR();
-      }
+      updateLockPillVisibility();
     });
 
-    // Auto-unrotate 90° mode if user physically turns phone into landscape
+    // Audio-reactive music beat hook
+    audio.onBeat(({ isDownbeat }) => {
+      state.beatEnergy = isDownbeat ? 1.0 : 0.62;
+    });
+
     const handleViewportResize = () => {
       const w = window.innerWidth || 375;
       const h = window.innerHeight || 812;
@@ -1375,6 +1997,8 @@
     };
     window.addEventListener('resize', handleViewportResize);
     window.addEventListener('orientationchange', handleViewportResize);
+
+    attachMotionSensors();
   }
 
   function updateMuteButtonUI() {
@@ -1383,33 +2007,37 @@
   }
 
   function attachUIEvents() {
-    // Landing CTA (Always unlocks Web Audio API and begins continuous luxury festive music!)
     dom.startBtn.addEventListener('click', () => {
       audio.unlock();
       audio.playButtonClick();
       audio.startBGM(0.45);
+      requestMotionPermissionsIfSupported();
 
       if (isDemoQuery) {
         enterStudioFallbackMode();
       } else {
-        startARCameraMode();
+        startLiveCameraMode();
       }
     });
 
-    // Scanning HUD Fallback button ("เปิดกล้องไม่ได้ / แสงน้อย? กดเปิดรางวัลที่นี่")
     dom.fallbackBtn.addEventListener('click', () => {
       audio.unlock();
       audio.playButtonClick();
       enterStudioFallbackMode();
     });
 
-    // Phase 1 explicit button
     dom.tapOpenBtn.addEventListener('click', () => {
       audio.unlock();
-      triggerPhase2Open();
+      chargeGiftBox();
     });
 
-    // Interactive 3D Controls Toolbar
+    if (dom.mysteryPill) {
+      dom.mysteryPill.addEventListener('click', () => {
+        audio.ensureRunning();
+        peelMysteryVeil();
+      });
+    }
+
     if (dom.zoomOutBtn) {
       dom.zoomOutBtn.addEventListener('click', () => {
         audio.ensureRunning();
@@ -1434,6 +2062,7 @@
       dom.flipBtn.addEventListener('click', () => {
         audio.ensureRunning();
         audio.playButtonClick();
+        if (state.mysteryActive) peelMysteryVeil();
         state.userInteracted = true;
         state.cardVelY = 0;
         state.cardVelX = 0;
@@ -1448,17 +2077,24 @@
       dom.rotate90Btn.addEventListener('click', () => {
         audio.ensureRunning();
         audio.playButtonClick();
+        if (state.mysteryActive) peelMysteryVeil();
         state.userInteracted = true;
         state.isRotated90 = !state.isRotated90;
         state.targetRollZ = state.isRotated90 ? -Math.PI / 2 : 0;
         state.targetPanX = 0;
         state.targetPanY = 0;
         if (state.isRotated90) {
-          // Ensure clean full-screen fit without over-zoom clipping
           state.targetZoom = Math.min(state.targetZoom, 1.35);
           if (state.targetZoom < 1.0) state.targetZoom = 1.0;
         }
         updateBannerCompactUI();
+      });
+    }
+
+    if (dom.fireworkBtn) {
+      dom.fireworkBtn.addEventListener('click', () => {
+        audio.ensureRunning();
+        launchFireworkShow(2, true);
       });
     }
 
@@ -1469,14 +2105,44 @@
       });
     }
 
-    // Phase 4 Replay button ("ดูอีกรอบ ↻")
+    if (dom.snapshotBtn) {
+      dom.snapshotBtn.addEventListener('click', () => {
+        capturePhotoSnapshot();
+      });
+    }
+
+    if (dom.snapshotCloseX) {
+      dom.snapshotCloseX.addEventListener('click', () => {
+        dom.snapshotModal.classList.add('hidden');
+      });
+    }
+
+    if (dom.snapshotModal) {
+      dom.snapshotModal.addEventListener('click', (e) => {
+        if (e.target === dom.snapshotModal) {
+          dom.snapshotModal.classList.add('hidden');
+        }
+      });
+    }
+
+    if (dom.snapshotShareBtn) {
+      dom.snapshotShareBtn.addEventListener('click', () => {
+        shareOrSaveSnapshot();
+      });
+    }
+
+    if (dom.snapshotDownloadBtn) {
+      dom.snapshotDownloadBtn.addEventListener('click', () => {
+        downloadSnapshotFile();
+      });
+    }
+
     dom.replayBtn.addEventListener('click', () => {
       audio.unlock();
       audio.playButtonClick();
-      startPhase1();
+      startPhase1(false);
     });
 
-    // Phase 4 Mute / Unmute button ("ปิด/เปิดเสียง 🔊")
     dom.muteBtn.addEventListener('click', () => {
       audio.unlock();
       audio.toggleMute();
